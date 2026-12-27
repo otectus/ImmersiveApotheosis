@@ -129,9 +129,9 @@ dependencies {
         compileOnly dep
         if (!project.hasProperty("no${sister.capitalize()}")) runtimeOnly dep
     }
+    def geckoVer = project.findProperty('geckolib_version') ?: '4.8.4'
+    gameTestCompileOnly fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckoVer}")
     if (project.hasProperty('withGeckoLib')) {
-        def geckoVer = project.findProperty('geckolib_version') ?: '4.8.4'
-        gameTestCompileOnly fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckoVer}")
         runtimeOnly fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckoVer}")
     }
     // Jewelry's equipment slots; Jewelry falls back to built-in slots without it. The API is for the GameTests only.
