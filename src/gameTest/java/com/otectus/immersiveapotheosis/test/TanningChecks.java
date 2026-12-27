@@ -2,26 +2,29 @@ package com.otectus.immersiveapotheosis.test;
 
 import com.otectus.immersivetanning.leather.Finish;
 import com.otectus.immersivetanning.leather.LeatherworkData;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingRecipe;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingRecipe;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /** Bodies of the Tanning bridge tests; loaded only when Immersive Tanning is present. */
 final class TanningChecks {
 
     static void leatherSalvage(GameTestHelper h) {
-        ResourceLocation id = new ResourceLocation("apotheosis", "salvaging/leather_horse_armor");
-        SalvagingRecipe recipe = h.getLevel().getRecipeManager().byKey(id).filter(r -> r instanceof SalvagingRecipe)
+        ResourceLocation id = ResourceLocation.fromNamespaceAndPath("apotheosis", "salvaging/other/leather_horse_armor");
+        SalvagingRecipe recipe = h.getLevel().getRecipeManager().byKey(id)
+                .map(holder -> holder.value())
+                .filter(r -> r instanceof SalvagingRecipe)
                 .map(r -> (SalvagingRecipe) r).orElse(null);
         h.assertTrue(recipe != null, "Apotheosis's leather horse armor salvage exists");
         SalvagingRecipe.OutputData output = recipe.getOutputs().get(0);
-        ResourceLocation item = ForgeRegistries.ITEMS.getKey(output.getStack().getItem());
-        h.assertTrue(new ResourceLocation("immersive_tanning", "binding_leather").equals(item), "it yields Binding Leather, got " + item);
-        h.assertTrue(output.getMin() == 3, "with Apotheosis's own count range, min " + output.getMin());
+        ResourceLocation item = BuiltInRegistries.ITEM.getKey(output.stack().getItem());
+        h.assertTrue(ResourceLocation.fromNamespaceAndPath("immersive_tanning", "binding_leather").equals(item),
+                "it yields Binding Leather, got " + item);
+        h.assertTrue(output.min() == 3, "with Apotheosis's own count range, min " + output.min());
         h.succeed();
     }
 

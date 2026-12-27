@@ -7,18 +7,18 @@ import com.otectus.immersiveapotheosis.station.StationController;
 import com.otectus.immersiveapotheosis.station.StationReason;
 import com.otectus.immersiveapotheosis.station.StationRules;
 import com.otectus.immersiveapotheosis.world.StationKind;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingMenu;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingMenu;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
+import dev.shadowsoffire.apotheosis.socket.gem.cutting.GemCuttingMenu;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.SmithingMenu;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.config.ModConfigEvent;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.config.ModConfigEvent;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -28,7 +28,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * settles in-flight sessions cleanly, closes newly covered native menus via ordinary removal,
  * refreshes open smithing menus, and broadcasts updated {@code RulesS2C} packets.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class StationPolicy {
     private static final AtomicBoolean WARNED_LEGACY_REFORGE_COST = new AtomicBoolean(false);
     private static final AtomicBoolean WARNED_RETENTION_INVERTED = new AtomicBoolean(false);
@@ -89,7 +89,7 @@ public final class StationPolicy {
                 enforceMenuPolicyForPlayer(player);
             }
             if (BridgeBootstrap.active("immersive_tanning")) {
-                LeatherSalvage.rewrite(server.getRecipeManager());
+                LeatherSalvage.rewrite(server.getRecipeManager(), server.registryAccess());
             }
         }
 

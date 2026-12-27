@@ -3,11 +3,11 @@ package com.otectus.immersiveapotheosis.world;
 import com.otectus.immersiveapotheosis.mixin.AugmentInventoryAccessor;
 import com.otectus.immersiveapotheosis.mixin.ReforgeInventoryAccessor;
 import com.otectus.immersiveapotheosis.mixin.SalvageInventoryAccessor;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingTableTile;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingTableTile;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingTableTile;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingTableTile;
 import dev.shadowsoffire.placebo.cap.InternalItemHandler;
-import net.minecraft.nbt.CompoundTag;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Inventory;
@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 
 /**
  * Lossless item comparison, native slot access, player transfer, and deterministic output packing.
@@ -25,28 +24,20 @@ import java.util.Objects;
 public final class StationInventory {
 
     /**
-     * Structural comparison including item ID, count, damage, full NBT tag, and serialized Forge capabilities.
+     * Structural comparison including item ID, count, and full DataComponent patch.
      */
     public static boolean exactMatch(ItemStack a, ItemStack b) {
         if (a.isEmpty() && b.isEmpty()) return true;
         if (a.isEmpty() || b.isEmpty()) return false;
-        if (!ItemStack.matches(a, b)) return false;
-        CompoundTag na = a.serializeNBT();
-        CompoundTag nb = b.serializeNBT();
-        return Objects.equals(na, nb);
+        return ItemStack.matches(a, b);
     }
 
     /**
-     * Same item type, NBT tag, and serialized Forge capabilities, ignoring stack count.
+     * Same item type and full DataComponent patch, ignoring stack count.
      */
     public static boolean sameItemAndData(ItemStack a, ItemStack b) {
         if (a.isEmpty() || b.isEmpty()) return false;
-        if (!ItemStack.isSameItemSameTags(a, b)) return false;
-        CompoundTag na = a.serializeNBT();
-        CompoundTag nb = b.serializeNBT();
-        na.remove("Count");
-        nb.remove("Count");
-        return Objects.equals(na, nb);
+        return ItemStack.isSameItemSameComponents(a, b);
     }
 
     /**
@@ -143,7 +134,7 @@ public final class StationInventory {
 
     /**
      * Simulates packing {@code incoming} stacks into copies of {@code existingNative} (size {@code maxNativeSlots}),
-     * respecting exact stack limits and full tag/capability equality, returning packed native copies + overflow list.
+     * respecting exact stack limits and full component equality, returning packed native copies + overflow list.
      */
     public static PackResult packIntoCopies(List<ItemStack> existingNative, List<ItemStack> incoming, int maxNativeSlots) {
         List<ItemStack> slots = new ArrayList<>(maxNativeSlots);
@@ -206,10 +197,14 @@ public final class StationInventory {
         return new PackResult(List.copyOf(slots), List.copyOf(overflow));
     }
 
-    /** Full structural fingerprint string of a stack (including serialized capabilities) for server-side comparisons. */
+    /** Full structural fingerprint string of a stack (including all DataComponents) for server-side comparisons. */
     public static String stackFingerprint(ItemStack stack) {
+        return stackFingerprint(stack, StationCodec.defaultRegistries());
+    }
+
+    public static String stackFingerprint(ItemStack stack, HolderLookup.Provider registries) {
         if (stack == null || stack.isEmpty()) return "EMPTY";
-        return stack.serializeNBT().toString();
+        return stack.save(registries).toString();
     }
 
     private StationInventory() {}

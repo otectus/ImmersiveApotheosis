@@ -2,14 +2,14 @@ package com.otectus.immersiveapotheosis.category;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.mixin.GemBonusAccessor;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.bonus.AttributeBonus;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.bonus.DamageReductionBonus;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.bonus.GemBonus;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.bonus.MultiAttrBonus;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.bonus.PotionBonus;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.bonus.AttributeBonus;
+import dev.shadowsoffire.apotheosis.socket.gem.bonus.DamageReductionBonus;
+import dev.shadowsoffire.apotheosis.socket.gem.bonus.GemBonus;
+import dev.shadowsoffire.apotheosis.socket.gem.bonus.MobEffectBonus;
+import dev.shadowsoffire.apotheosis.socket.gem.bonus.MultiAttrBonus;
 import dev.shadowsoffire.placebo.reload.RegistryCallback;
 
 import java.util.Collections;
@@ -31,8 +31,8 @@ import java.util.concurrent.atomic.AtomicLong;
  */
 public final class JewelryGemBonuses {
     private static final Map<JewelryCategories.Form, List<String>> PREFERRED = Map.of(
-            JewelryCategories.Form.RING, List.of("light_weapon", "sword", "melee", "heavy_weapon", "weapon"),
-            JewelryCategories.Form.BRACELET, List.of("ranged", "bow", "crossbow", "light_weapon", "weapon"),
+            JewelryCategories.Form.RING, List.of("melee_weapon", "light_weapon", "sword", "melee", "heavy_weapon", "weapon"),
+            JewelryCategories.Form.BRACELET, List.of("ranged_weapon", "ranged", "bow", "crossbow", "light_weapon", "weapon"),
             JewelryCategories.Form.AMULET, List.of("core_armor", "chestplate", "armor", "shield"),
             JewelryCategories.Form.CIRCLET, List.of("helmet", "armor", "core_armor"));
 
@@ -69,6 +69,11 @@ public final class JewelryGemBonuses {
                     }
                     Map<LootCategory, GemBonus> map = accessor.immersiveapotheosis$bonusMap();
                     if (map == null) continue;
+                    List<GemBonus> allBonuses = new java.util.ArrayList<>();
+                    List<GemBonus> baseBonuses = accessor.immersiveapotheosis$bonuses();
+                    if (baseBonuses != null) allBonuses.addAll(baseBonuses);
+                    List<GemBonus> extraBonuses = accessor.immersiveapotheosis$extraBonuses();
+                    if (extraBonuses != null) allBonuses.addAll(extraBonuses);
                     Set<LootCategory> alreadyBorrowed = BORROWED_BY_GEM.computeIfAbsent(gem, g -> new HashSet<>());
                     for (Map.Entry<JewelryCategories.Form, LootCategory> e : JewelryCategories.categories().entrySet()) {
                         LootCategory cat = e.getValue();
@@ -77,7 +82,7 @@ public final class JewelryGemBonuses {
                             continue;
                         }
                         if (map.containsKey(cat)) continue; // Respect explicit data-defined jewelry bonus.
-                        Optional<GemBonus> bonus = pick(gem.getBonuses(), e.getKey());
+                        Optional<GemBonus> bonus = pick(allBonuses, e.getKey());
                         if (bonus.isPresent()) {
                             map.put(cat, bonus.get());
                             alreadyBorrowed.add(cat);
@@ -106,7 +111,7 @@ public final class JewelryGemBonuses {
 
     private static boolean transferable(GemBonus bonus) {
         return bonus instanceof AttributeBonus || bonus instanceof MultiAttrBonus || bonus instanceof DamageReductionBonus
-                || bonus instanceof PotionBonus;
+                || bonus instanceof MobEffectBonus;
     }
 
     public static long generation() {

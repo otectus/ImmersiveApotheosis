@@ -1,58 +1,62 @@
 {
   "type": "apotheosis:mob_effect",
-  "mob_effect": "minecraft:speed",
-  "target": "BREAK_SELF",
-  "values": {
-    "rare": {
-      "duration": {
-        "min": 300,
-        "steps": 5,
-        "step": 20
-      },
-      "amplifier": 0,
-      "cooldown": 600
-    },
-    "epic": {
-      "duration": {
-        "min": 300,
-        "steps": 6,
-        "step": 20
-      },
-      "amplifier": {
-        "min": 0,
-        "steps": 3,
-        "step": 0.34
-      },
-      "cooldown": 600
-    },
-    "mythic": {
-      "duration": {
-        "min": 300,
-        "steps": 6,
-        "step": 20
-      },
-      "amplifier": {
-        "min": 0,
-        "steps": 6,
-        "step": 0.34
-      },
-      "cooldown": 600
-    },
-    "ancient": {
-      "duration": {
-        "min": 300,
-        "steps": 8,
-        "step": 20
-      },
-      "amplifier": {
-        "min": 1,
-        "steps": 6,
-        "step": 0.34
-      },
-      "cooldown": 500
+  "definition": {
+    "affix_type": "basic_effect",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
     }
   },
+  "mob_effect": "minecraft:speed",
+  "target": "break_self",
   "types": [
     "immersive_apotheosis:bracelet"
-  ]
+  ],
+  "values": {
+    "apotheosis:uncommon": {
+      "duration": {
+        "min": 200.0,
+        "max": 300.0,
+        "step": 20.0
+      },
+      "amplifier": 0.0,
+      "cooldown": 600
+    },
+    "apotheosis:rare": {
+      "duration": {
+        "min": 300.0,
+        "max": 400.0,
+        "step": 20.0
+      },
+      "amplifier": 0.0,
+      "cooldown": 600
+    },
+    "apotheosis:epic": {
+      "duration": {
+        "min": 300.0,
+        "max": 460.0,
+        "step": 20.0
+      },
+      "amplifier": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.25
+      },
+      "cooldown": 600
+    },
+    "apotheosis:mythic": {
+      "duration": {
+        "min": 340.0,
+        "max": 500.0,
+        "step": 20.0
+      },
+      "amplifier": {
+        "min": 0.0,
+        "max": 2.0,
+        "step": 0.25
+      },
+      "cooldown": 600
+    }
+  }
 }

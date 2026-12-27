@@ -1,30 +1,30 @@
 {
   "type": "apotheosis:attribute",
-  "attribute": "attributeslib:healing_received",
-  "operation": "MULTIPLY_TOTAL",
-  "values": {
-    "rare": {
-      "min": 0.1,
-      "steps": 3,
-      "step": 0.05
-    },
-    "epic": {
-      "min": 0.1,
-      "steps": 4,
-      "step": 0.05
-    },
-    "mythic": {
-      "min": 0.15,
-      "steps": 4,
-      "step": 0.05
-    },
-    "ancient": {
-      "min": 0.2,
-      "steps": 6,
-      "step": 0.05
+  "attribute": "apothic_attributes:healing_received",
+  "categories": [
+    "immersive_apotheosis:circlet"
+  ],
+  "definition": {
+    "affix_type": "stat",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
     }
   },
-  "types": [
-    "immersive_apotheosis:circlet"
-  ]
+  "operation": "add_multiplied_base",
+  "values": {
+    "apotheosis:rare": {
+      "min": 0.1,
+      "max": 0.25
+    },
+    "apotheosis:epic": {
+      "min": 0.15,
+      "max": 0.3
+    },
+    "apotheosis:mythic": {
+      "min": 0.2,
+      "max": 0.4
+    }
+  }
 }

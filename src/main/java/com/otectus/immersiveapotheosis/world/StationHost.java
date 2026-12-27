@@ -84,7 +84,7 @@ public final class StationHost {
             return deriveUntouchedLegacyRecord();
         }
         CompoundTag raw = data.getCompound(StationRecord.NBT_KEY);
-        return StationCodec.load(raw, kind, level.getGameTime());
+        return StationCodec.load(raw, kind, level.getGameTime(), level.registryAccess());
     }
 
     private StationRecord deriveUntouchedLegacyRecord() {
@@ -126,7 +126,7 @@ public final class StationHost {
     }
 
     public boolean writeRecord(StationRecord record) {
-        CompoundTag encoded = StationCodec.save(record);
+        CompoundTag encoded = StationCodec.save(record, level.registryAccess());
         if (StationCodec.estimateSizeBytes(encoded) > StationRecord.MAX_RECORD_BYTES) {
             return false;
         }

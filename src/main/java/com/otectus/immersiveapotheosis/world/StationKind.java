@@ -14,7 +14,7 @@ public enum StationKind {
     SIMPLE_REFORGING(0, "simple_reforging", Station.REFORGING, 12.0, 12.10, true),
     REFORGING(1, "reforging", Station.REFORGING, 12.0, 12.10, true),
     SALVAGING(2, "salvaging", Station.SALVAGING, 16.0, 16.10, true),
-    GEM_CUTTING(3, "gem_cutting", Station.GEM_CUTTING, 16.0, 16.25, false),
+    GEM_CUTTING(3, "gem_cutting", Station.GEM_CUTTING, 16.0, 16.10, false),
     AUGMENTING(4, "augmenting", null, 12.0, 12.10, true),
     SOCKETING(5, "socketing", Station.SOCKETING, 16.0, 16.10, false);
 

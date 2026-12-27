@@ -4,19 +4,21 @@ import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.AddSocketsRecipe;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketedGems;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemItem;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.socket.AddSocketsRecipe;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketedGems;
+import dev.shadowsoffire.apotheosis.socket.gem.GemInstance;
+import dev.shadowsoffire.apotheosis.socket.gem.GemItem;
+import dev.shadowsoffire.apotheosis.socket.gem.UnsocketedGem;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipe;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -32,13 +34,23 @@ public final class SmithingPlan {
 
     public record Inspection(
             Quote quote,
-            @Nullable SmithingRecipe recipe,
+            @Nullable RecipeHolder<SmithingRecipe> recipeHolder,
             @Nullable StationRecord.Op op,
             int socketsBefore,
             int socketsAfter,
             int firstEmptySocket,
             int occupiedSockets
-    ) {}
+    ) {
+        @Nullable
+        public SmithingRecipe recipe() {
+            return recipeHolder != null ? recipeHolder.value() : null;
+        }
+
+        @Nullable
+        public ResourceLocation recipeId() {
+            return recipeHolder != null ? recipeHolder.id() : null;
+        }
+    }
 
     public static Inspection inspect(StationHost host, StationRecord record, ServerPlayer player, long ruleEpoch) {
         if (record.hasOutputTray()) {
@@ -76,6 +88,7 @@ public final class SmithingPlan {
 
         StationRecord.Op op = winner.op();
         SmithingRecipe recipe = winner.recipe();
+        ResourceLocation recipeId = winner.recipeId();
 
         int socketsBefore = SocketHelper.getSockets(base);
         SocketedGems gems = SocketHelper.getGems(base);
@@ -115,13 +128,10 @@ public final class SmithingPlan {
 
         // Build owner-private structured Quote details (socket occupancy, recipe ID, effective counts).
         List<Quote.Detail> details = new ArrayList<>();
-        ResourceLocation recipeId = recipe.getId();
         details.add(new Quote.Detail(recipeId, socketsBefore, 0));
         if (op == StationRecord.Op.SOCKET && firstEmpty >= 0) {
-            ResourceLocation addId = ForgeRegistries.ITEMS.getKey(addition.getItem());
-            if (addId != null) {
-                details.add(new Quote.Detail(addId, firstEmpty, 0));
-            }
+            ResourceLocation addId = BuiltInRegistries.ITEM.getKey(addition.getItem());
+            details.add(new Quote.Detail(addId, firstEmpty, 0));
         } else if (op == StationRecord.Op.WITHDRAW) {
             for (int i = 0; i < gems.size(); i++) {
                 GemInstance gi = gems.get(i);
@@ -143,20 +153,21 @@ public final class SmithingPlan {
                 0, 0, 0, 0, 0,
                 ready, socketsAfter, occupied, wireFirstEmpty, socketsBefore, details);
 
+        var reg = host.level().registryAccess();
         String fp = op.id + "|" + recipeId + "|" + socketsBefore + "|" + socketsAfter + "|" + firstEmpty + "|"
-                + StationInventory.stackFingerprint(base) + "|" + StationInventory.stackFingerprint(addition);
+                + StationInventory.stackFingerprint(base, reg) + "|" + StationInventory.stackFingerprint(addition, reg);
 
         Quote quote = new Quote(UUID.randomUUID(), StationKind.SOCKETING, op,
                 0, 1, 0, StationRecord.Mode.NONE, reason, ruleEpoch, tier, ready, false, fp, List.of(entry));
 
-        return new Inspection(quote, recipe, op, socketsBefore, socketsAfter, firstEmpty, occupied);
+        return new Inspection(quote, winner.holder(), op, socketsBefore, socketsAfter, firstEmpty, occupied);
     }
 
     private static Inspection diagnoseNoMatch(StationHost host, ItemStack base, ItemStack addition, long ruleEpoch) {
         StationRecord.Op guessed = guessOpFromAddition(host, addition);
         if (addition.getItem() instanceof GemItem) {
-            GemInstance gi = GemInstance.unsocketed(addition);
-            if (!gi.isValidUnsocketed()) return unavailable(StationRecord.Op.SOCKET, StationReason.BAD_GEM, ruleEpoch);
+            UnsocketedGem gi = UnsocketedGem.of(addition);
+            if (!gi.isValid()) return unavailable(StationRecord.Op.SOCKET, StationReason.BAD_GEM, ruleEpoch);
             if (SmithingRoute.hasHiddenOrMalformedGems(base)) {
                 return unavailable(StationRecord.Op.SOCKET, StationReason.HIDDEN_GEMS, ruleEpoch);
             }
@@ -165,17 +176,17 @@ public final class SmithingPlan {
             }
             return unavailable(StationRecord.Op.SOCKET, StationReason.INVALID_BASE, ruleEpoch);
         }
-        if (addition.is(Adventure.Items.SIGIL_OF_WITHDRAWAL.get())) {
+        if (addition.is(Apoth.Items.SIGIL_OF_WITHDRAWAL.value())) {
             if (SmithingRoute.hasHiddenOrMalformedGems(base)) {
                 return unavailable(StationRecord.Op.WITHDRAW, StationReason.HIDDEN_GEMS, ruleEpoch);
             }
             return unavailable(StationRecord.Op.WITHDRAW, StationReason.NO_GEMS, ruleEpoch);
         }
-        if (addition.is(Adventure.Items.SIGIL_OF_UNNAMING.get())) {
+        if (addition.is(Apoth.Items.SIGIL_OF_UNNAMING.value())) {
             return unavailable(StationRecord.Op.UNNAME, StationReason.NO_NAME, ruleEpoch);
         }
-        for (SmithingRecipe r : host.level().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
-            if (r instanceof AddSocketsRecipe add && add.getInput().test(addition)) {
+        for (RecipeHolder<SmithingRecipe> holder : host.level().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
+            if (holder.value() instanceof AddSocketsRecipe add && add.getInput().test(addition)) {
                 int sockets = SocketHelper.getSockets(base);
                 if (sockets >= add.getMaxSockets()) {
                     return unavailable(StationRecord.Op.ADD, StationReason.NO_GAIN, ruleEpoch);
@@ -188,10 +199,10 @@ public final class SmithingPlan {
 
     private static StationRecord.Op guessOpFromAddition(StationHost host, ItemStack addition) {
         if (addition.getItem() instanceof GemItem) return StationRecord.Op.SOCKET;
-        if (addition.is(Adventure.Items.SIGIL_OF_WITHDRAWAL.get())) return StationRecord.Op.WITHDRAW;
-        if (addition.is(Adventure.Items.SIGIL_OF_UNNAMING.get())) return StationRecord.Op.UNNAME;
-        for (SmithingRecipe r : host.level().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
-            if (r instanceof AddSocketsRecipe add && add.getInput().test(addition)) {
+        if (addition.is(Apoth.Items.SIGIL_OF_WITHDRAWAL.value())) return StationRecord.Op.WITHDRAW;
+        if (addition.is(Apoth.Items.SIGIL_OF_UNNAMING.value())) return StationRecord.Op.UNNAME;
+        for (RecipeHolder<SmithingRecipe> holder : host.level().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
+            if (holder.value() instanceof AddSocketsRecipe add && add.getInput().test(addition)) {
                 return StationRecord.Op.ADD;
             }
         }
@@ -201,8 +212,8 @@ public final class SmithingPlan {
     @Nullable
     private static ResourceLocation resolveRarityId(ItemStack stack) {
         if (stack.getItem() instanceof GemItem) {
-            var r = GemInstance.unsocketed(stack).rarity();
-            return r.isBound() ? r.getId() : null;
+            UnsocketedGem gi = UnsocketedGem.of(stack);
+            return gi.isValid() ? CuttingPlan.purityId(gi.purity()) : null;
         }
         var r = AffixHelper.getRarity(stack);
         return r != null && r.isBound() ? r.getId() : null;

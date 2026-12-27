@@ -1,16 +1,15 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.minigame.OutcomeBand;
 import com.otectus.immersiveapotheosis.station.StationReason;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 7 S->C: Terminal station outcome / verdict (§2.5).
@@ -27,7 +26,11 @@ public record ResolvedS2C(
         int scoreHundredths,
         StationReason reason,
         int[] spentCounts
-) {
+) implements CustomPacketPayload {
+    public static final Type<ResolvedS2C> TYPE = new Type<>(ImmersiveApotheosis.id("resolved"));
+    public static final StreamCodec<FriendlyByteBuf, ResolvedS2C> STREAM_CODEC =
+            StreamCodec.ofMember(ResolvedS2C::encode, ResolvedS2C::decode);
+
     public static final int DISP_CANCELLED = 0;
     public static final int DISP_COMPLETED = 1;
     public static final int DISP_INTERRUPTED = 2;
@@ -38,6 +41,11 @@ public record ResolvedS2C(
         if (disposition < 0 || disposition > 4) throw new IllegalArgumentException("Invalid disposition: " + disposition);
         if (scoreHundredths < 0 || scoreHundredths > 10_000) throw new IllegalArgumentException("Invalid scoreHundredths");
         spentCounts = spentCounts == null || spentCounts.length != 4 ? new int[4] : spentCounts.clone();
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public double score() { return scoreHundredths / 100.0; }
@@ -80,10 +88,5 @@ public record ResolvedS2C(
         for (int i = 0; i < 4; i++) counts[i] = StationWire.readBoundedVarInt(buf, StationWire.MAX_ORDINARY_VARINT);
         StationWire.ensureFullyRead(buf);
         return new ResolvedS2C(host, session, txId, rev, disp, band, scoreH, reason, counts);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onResolved(this));
-        ctx.get().setPacketHandled(true);
     }
 }

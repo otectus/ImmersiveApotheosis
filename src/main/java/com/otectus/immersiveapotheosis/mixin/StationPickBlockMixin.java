@@ -2,6 +2,7 @@ package com.otectus.immersiveapotheosis.mixin;
 
 import com.otectus.immersiveapotheosis.world.StationBlockEntity;
 import com.otectus.immersiveapotheosis.world.StationHosts;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -17,7 +18,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class StationPickBlockMixin {
 
     @Inject(method = "saveToItem", at = @At("RETURN"))
-    private void immersiveapotheosis$stripPrivateStationData(ItemStack stack, CallbackInfo ci) {
+    private void immersiveapotheosis$stripPrivateStationData(ItemStack stack, HolderLookup.Provider registries, CallbackInfo ci) {
         BlockEntity self = (BlockEntity) (Object) this;
         if (StationHosts.isStationBlockEntity(self)) {
             StationBlockEntity.stripStationFromItem(stack);

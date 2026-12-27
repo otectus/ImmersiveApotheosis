@@ -1,17 +1,15 @@
 package com.otectus.immersiveapotheosis.network;
 
-import com.otectus.immersiveapotheosis.minigame.WorkStage;
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Supplier;
 
 /**
  * ID 1 S->C: Redacted public station projection sent to tracking chunk watchers (§2.5).
@@ -33,7 +31,11 @@ public record StationViewS2C(
         int toolX,
         int toolY,
         int pressed
-) {
+) implements CustomPacketPayload {
+    public static final Type<StationViewS2C> TYPE = new Type<>(ImmersiveApotheosis.id("station_view"));
+    public static final StreamCodec<FriendlyByteBuf, StationViewS2C> STREAM_CODEC =
+            StreamCodec.ofMember(StationViewS2C::encode, StationViewS2C::decode);
+
     public static final int MAX_FX = 18;
 
     public StationViewS2C {
@@ -46,6 +48,11 @@ public record StationViewS2C(
         toolX = Math.max(0, Math.min(4095, toolX));
         toolY = Math.max(0, Math.min(4095, toolY));
         pressed = pressed & 3;
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -99,10 +106,5 @@ public record StationViewS2C(
         StationWire.ensureFullyRead(buf);
         return new StationViewS2C(host, rev, epoch, kind, (byte) facingByte, phase, busy,
                 views, stage, progress, fx, seq, tx, ty, pressed);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onStationView(this));
-        ctx.get().setPacketHandled(true);
     }
 }

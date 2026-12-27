@@ -7,17 +7,19 @@ import com.otectus.immersiveapotheosis.session.AdapterScope;
 import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.AddSocketsRecipe;
-import dev.shadowsoffire.apotheosis.adventure.socket.ReactiveSmithingRecipe;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.socket.AddSocketsRecipe;
+import dev.shadowsoffire.apotheosis.socket.ReactiveSmithingRecipe;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
+import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -39,21 +41,18 @@ public final class SmithingExecution {
 
     /**
      * Precomputes bounded optional wear on a detached copy of {@code base} for failed {@code SocketingRecipe} ONLY.
-     * Preserves Unbreaking and creative immunity, uses an isolated {@link RandomSource}, and clamps to
+     * Preserves Unbreaking / durability enchantments and creative immunity, and clamps to
      * {@code max(0, maxDamage - 1 - damage)} so an item can NEVER break on failure (§3.6).
      */
-    public static int precomputeSocketFailureWear(ItemStack base, ServerPlayer player, UUID txId) {
+    public static int precomputeSocketFailureWear(ServerLevel level, ItemStack base, ServerPlayer player, UUID txId) {
         if (base.isEmpty() || !base.isDamageableItem() || player.getAbilities().instabuild) return 0;
         int configured = Math.max(0, ServerConfig.get(ServerConfig.SOCKETING_FAILURE_DURABILITY));
         if (configured <= 0) return 0;
         int maxSafe = Math.max(0, base.getMaxDamage() - 1 - base.getDamageValue());
         if (maxSafe <= 0) return 0;
 
-        ItemStack copy = base.copy();
-        int beforeDamage = copy.getDamageValue();
-        copy.hurt(configured, RandomSource.create(txId.getLeastSignificantBits() ^ 0x50C7E71234L), null);
-        int delta = Math.max(0, copy.getDamageValue() - beforeDamage);
-        return Math.min(delta, maxSafe);
+        int adjusted = EnchantmentHelper.processDurabilityChange(level, base.copy(), configured);
+        return Math.min(Math.max(0, adjusted), maxSafe);
     }
 
     /** Applies precomputed bounded failure wear safely without ever breaking {@code base}. */
@@ -95,7 +94,7 @@ public final class SmithingExecution {
             return Outcome.fail(StationReason.CHANGED);
         }
         SmithingRecipe recipe = winner.recipe();
-        if (expectedRecipeId != null && !expectedRecipeId.equals(recipe.getId())) {
+        if (expectedRecipeId != null && !expectedRecipeId.equals(winner.recipeId())) {
             return Outcome.fail(StationReason.CHANGED);
         }
 
@@ -121,7 +120,8 @@ public final class SmithingExecution {
             if (validGems <= 0) return Outcome.fail(StationReason.NO_GEMS);
         }
 
-        SimpleContainer inputs = SmithingRoute.detachedInputs(originalBase, originalAddition);
+        SmithingRecipeInput recipeInput = SmithingRoute.detachedRecipeInput(originalBase, originalAddition);
+        SimpleContainer containerInputs = SmithingRoute.detachedInputs(originalBase, originalAddition);
         ItemStack out;
 
         // Terminal gate MUST be acquired before reward-bearing callbacks (e.g. WithdrawalRecipe#onCraft).
@@ -130,7 +130,7 @@ public final class SmithingExecution {
              AdapterScope ignoredScope = AdapterScope.open(adapter,
                      player != null ? player.getUUID() : new UUID(0L, 0L),
                      host.level().dimension(), host.pos(), expectedOp)) {
-            out = recipe.assemble(inputs, host.level().registryAccess());
+            out = recipe.assemble(recipeInput, host.level().registryAccess());
             if (out.isEmpty() || !out.isItemEnabled(host.level().enabledFeatures())) {
                 txCtx.exitIrreversibleHook();
                 return Outcome.fail(StationReason.EMPTY_OUTPUT);
@@ -146,18 +146,18 @@ public final class SmithingExecution {
 
             // Invoke ReactiveSmithingRecipe.onCraft ONCE BEFORE shrinking while original gem data is still intact!
             if (recipe instanceof ReactiveSmithingRecipe reactive && player != null) {
-                reactive.onCraft(inputs, player, out);
+                reactive.onCraft(containerInputs, player, out);
             }
 
             ResultContainer resultTracker = new ResultContainer();
-            resultTracker.setRecipeUsed(recipe);
+            resultTracker.setRecipeUsed(winner.holder());
             if (player != null) {
                 out.onCraftedBy(host.level(), player, out.getCount());
                 resultTracker.awardUsedRecipes(player, List.of(ItemStack.EMPTY, originalBase.copy(), originalAddition.copy()));
             }
         } catch (Exception e) {
             ImmersiveApotheosis.LOGGER.error("Smithing execution failed for {} at {}: {}",
-                    recipe.getId(), host.pos(), e.toString());
+                    winner.recipeId(), host.pos(), e.toString());
             throw new IllegalStateException("smithing_execution_failed", e);
         }
         txCtx.exitIrreversibleHook();

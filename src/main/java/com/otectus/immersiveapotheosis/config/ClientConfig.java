@@ -1,42 +1,42 @@
 package com.otectus.immersiveapotheosis.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 /**
  * Local client presentation and control preferences ({@code config/immersive_apotheosis-client.toml}).
  * Never grants crafting assistance or bypass (§4.2).
  */
 public final class ClientConfig {
-    public static final ForgeConfigSpec SPEC;
+    public static final ModConfigSpec SPEC;
 
     public enum CameraMode { WORLD, SHOULDER, CINEMATIC }
     public enum DiscoveryMode { AUTO, HUD, JADE }
 
     // view
-    public static final ForgeConfigSpec.EnumValue<CameraMode> CAMERA;
-    public static final ForgeConfigSpec.IntValue TRANSITION_TICKS;
-    public static final ForgeConfigSpec.BooleanValue REDUCED_MOTION;
-    public static final ForgeConfigSpec.BooleanValue HIGH_CONTRAST;
-    public static final ForgeConfigSpec.BooleanValue COLOR_INDEPENDENT;
-    public static final ForgeConfigSpec.BooleanValue NARRATE;
-    public static final ForgeConfigSpec.BooleanValue COMPACT;
-    public static final ForgeConfigSpec.BooleanValue SHOW_HINTS;
-    public static final ForgeConfigSpec.BooleanValue SHOW_COSTS;
-    public static final ForgeConfigSpec.BooleanValue CHAT_VERDICT;
-    public static final ForgeConfigSpec.DoubleValue HUD_SCALE;
-    public static final ForgeConfigSpec.DoubleValue PARTICLES;
-    public static final ForgeConfigSpec.DoubleValue TOOL_VOLUME;
-    public static final ForgeConfigSpec.EnumValue<DiscoveryMode> DISCOVERY;
+    public static final ModConfigSpec.EnumValue<CameraMode> CAMERA;
+    public static final ModConfigSpec.IntValue TRANSITION_TICKS;
+    public static final ModConfigSpec.BooleanValue REDUCED_MOTION;
+    public static final ModConfigSpec.BooleanValue HIGH_CONTRAST;
+    public static final ModConfigSpec.BooleanValue COLOR_INDEPENDENT;
+    public static final ModConfigSpec.BooleanValue NARRATE;
+    public static final ModConfigSpec.BooleanValue COMPACT;
+    public static final ModConfigSpec.BooleanValue SHOW_HINTS;
+    public static final ModConfigSpec.BooleanValue SHOW_COSTS;
+    public static final ModConfigSpec.BooleanValue CHAT_VERDICT;
+    public static final ModConfigSpec.DoubleValue HUD_SCALE;
+    public static final ModConfigSpec.DoubleValue PARTICLES;
+    public static final ModConfigSpec.DoubleValue TOOL_VOLUME;
+    public static final ModConfigSpec.EnumValue<DiscoveryMode> DISCOVERY;
 
     // controls
-    public static final ForgeConfigSpec.BooleanValue TOGGLE_HOLD;
-    public static final ForgeConfigSpec.BooleanValue SWAP_BUTTONS;
-    public static final ForgeConfigSpec.BooleanValue WHEEL_SELECTION;
-    public static final ForgeConfigSpec.BooleanValue KEYBOARD_CURSOR;
-    public static final ForgeConfigSpec.DoubleValue SENSITIVITY;
+    public static final ModConfigSpec.BooleanValue TOGGLE_HOLD;
+    public static final ModConfigSpec.BooleanValue SWAP_BUTTONS;
+    public static final ModConfigSpec.BooleanValue WHEEL_SELECTION;
+    public static final ModConfigSpec.BooleanValue KEYBOARD_CURSOR;
+    public static final ModConfigSpec.DoubleValue SENSITIVITY;
 
     static {
-        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
         b.comment("In-world station camera, accessibility, feedback and discovery settings.").push("view");
         CAMERA = b.comment("Camera perspective while working at a station: WORLD (default), SHOULDER, or CINEMATIC.")
@@ -72,13 +72,13 @@ public final class ClientConfig {
         SPEC = b.build();
     }
 
-    public static boolean get(ForgeConfigSpec.BooleanValue v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
-    public static int get(ForgeConfigSpec.IntValue v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
-    public static double get(ForgeConfigSpec.DoubleValue v) {
+    public static boolean get(ModConfigSpec.BooleanValue v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
+    public static int get(ModConfigSpec.IntValue v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
+    public static double get(ModConfigSpec.DoubleValue v) {
         double val = SPEC.isLoaded() ? v.get() : v.getDefault();
         return Double.isFinite(val) ? val : v.getDefault();
     }
-    public static <T extends Enum<T>> T get(ForgeConfigSpec.EnumValue<T> v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
+    public static <T extends Enum<T>> T get(ModConfigSpec.EnumValue<T> v) { return SPEC.isLoaded() ? v.get() : v.getDefault(); }
 
     private ClientConfig() {}
 }

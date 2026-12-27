@@ -7,20 +7,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.event.level.BlockEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Server-side actor, reach, border, protection, and quarantined-break guards.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class StationProtection {
     /** Explicit GameTest-only player registry so FakePlayers are rejected by default in production. */
     private static final java.util.Map<UUID, java.lang.ref.WeakReference<ServerPlayer>> ALLOWED_TEST_ACTORS = new java.util.concurrent.ConcurrentHashMap<>();
@@ -58,7 +56,7 @@ public final class StationProtection {
 
     public static double effectiveReach(ServerPlayer player) {
         double cfg = ServerConfig.get(ServerConfig.MAX_REACH);
-        double playerReach = player.getBlockReach();
+        double playerReach = player.blockInteractionRange();
         return Math.min(cfg, playerReach);
     }
 
@@ -71,7 +69,7 @@ public final class StationProtection {
         if (!level.isLoaded(pos)) return StationReason.STALE;
         if (!level.getWorldBorder().isWithinBounds(pos)) return StationReason.BLOCKED;
         if (!level.mayInteract(player, pos)) return StationReason.DENIED;
-        if (!player.canReach(pos, 0.0)) return StationReason.TOO_FAR;
+        if (!player.canInteractWithBlock(pos, 0.0)) return StationReason.TOO_FAR;
         double reach = effectiveReach(player);
         if (player.getEyePosition().distanceTo(hitPoint) > reach + 0.15) return StationReason.TOO_FAR;
         return StationReason.OK;

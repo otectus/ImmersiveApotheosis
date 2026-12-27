@@ -1,19 +1,18 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.station.Quote;
 import com.otectus.immersiveapotheosis.station.StationReason;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 2 S->C: Private owner inspection quote and session state (§2.5).
@@ -34,12 +33,21 @@ public record OwnerViewS2C(
         int markRole,
         int markIndex,
         List<Quote.Entry> entries
-) {
+) implements CustomPacketPayload {
+    public static final Type<OwnerViewS2C> TYPE = new Type<>(ImmersiveApotheosis.id("owner_view"));
+    public static final StreamCodec<FriendlyByteBuf, OwnerViewS2C> STREAM_CODEC =
+            StreamCodec.ofMember(OwnerViewS2C::encode, OwnerViewS2C::decode);
+
     public OwnerViewS2C {
         entries = entries == null ? List.of() : List.copyOf(entries);
         if (entries.size() > StationWire.MAX_QUOTE_ENTRIES) {
             throw new IllegalArgumentException("Too many owner quote entries: " + entries.size());
         }
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -132,10 +140,5 @@ public record OwnerViewS2C(
         StationWire.ensureFullyRead(buf);
         return new OwnerViewS2C(h, nextIntent, phase, op, quoteId, page, total, selected, mode,
                 reason, untilTick, markRole, markIndex, entries);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onOwnerView(this));
-        ctx.get().setPacketHandled(true);
     }
 }

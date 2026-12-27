@@ -4,7 +4,7 @@ Client presentation lives in `config/immersive_apotheosis-client.toml`. The serv
 
 | File | Location | Scope & Sync | Reload behavior |
 |---|---|---|---|
-| Server config | `<world>/serverconfig/immersive_apotheosis-server.toml` | Per-world; automatically synced by Forge to all connected clients | Socket floors, melt vetoes, jewelry caps/tooltips, and station settings apply on the next check or session start; run `/reload` after toggling `tanning.bindingLeatherSalvage` so recipes rebuild, and re-equip worn jewelry to refresh transient attributes |
+| Server config | `<world>/serverconfig/immersive_apotheosis-server.toml` | Per-world; automatically synced by NeoForge to all connected clients | Socket floors, melt vetoes, jewelry caps/tooltips, and station settings apply on the next check or session start (`RulesS2C` pushes live station toggle changes immediately); run `/reload` after toggling `tanning.bindingLeatherSalvage` so recipes rebuild, and re-equip worn jewelry to refresh transient attributes |
 | Modpack defaults | `<instance>/defaultconfigs/immersive_apotheosis-server.toml` | Copied automatically into `<world>/serverconfig/` whenever a new world is created | Ship your customized TOML here when distributing a modpack or fresh server template |
 
 ---
@@ -51,7 +51,7 @@ Budgets Apotheosis affixes and socketed gems across five worn jewelry slots.
 | `amulets` | `boolean` | `true` | `true` / `false` | Enables `immersive_apotheosis:amulet` (`immersive_jewelry:amulet`). |
 | `bracelets` | `boolean` | `true` | `true` / `false` | Enables `immersive_apotheosis:bracelet` (`immersive_jewelry:bracelet`). |
 | `circlets` | `boolean` | `true` | `true` / `false` | Enables `immersive_apotheosis:circlet` (`immersive_jewelry:circlet`). |
-| `maxRarity` | `String` | `"apotheosis:epic"` | Apotheosis `LootRarity` ID | Maximum effective rarity of affixes on worn jewelry (for example `"apotheosis:rare"`, `"apotheosis:epic"`, `"apotheosis:mythic"`, or `"apotheosis:ancient"`). Higher-rarity pieces evaluate at this rarity's value table when worn. |
+| `maxRarity` | `String` | `"apotheosis:epic"` | Apotheosis `LootRarity` ID | Maximum effective rarity of affixes on worn jewelry (for example `"apotheosis:rare"`, `"apotheosis:epic"`, or `"apotheosis:mythic"`). Higher-rarity pieces evaluate at this rarity's value table when worn. |
 | `affixValueMultiplier` | `double` | `0.5` | `0.0`–`2.0` | Multiplies attribute modifier amounts granted by active affixes on worn jewelry (`1.0` = full armor/weapon parity). |
 | `gemValueMultiplier` | `double` | `0.5` | `0.0`–`2.0` | Multiplies attribute modifier amounts granted by gems socketed into worn jewelry (`1.0` = full armor/weapon parity). |
 | `maxSockets` | `int` | `1` | `0`–`3` | Hard socket ceiling on enabled jewelry items (`EventPriority.LOWEST`), capping rolled sockets, Sigils of Socketing, and Masterwork socket floors alike. |
@@ -84,7 +84,7 @@ All keys below belong under `[stations]` unless otherwise indicated.
 
 ## Client settings
 
-[Hands-On Vanilla compatibility](COMPATIBILITY.md#runecraft-rpg-and-graphics-options) activates automatically for supported pairs. No extra Immersive Apotheosis switch is needed. Keep Hands-On Vanilla's `smithing_table=true` to retain its ordinary smithing interaction. The server's `stations.socketing` and `stations.sigils` control the two types of immersive work. Recover any staged items after a rule change.
+[Hands-On Vanilla compatibility](COMPATIBILITY.md#hands-on-vanilla-and-diegesis) activates automatically for supported pairs. No extra Immersive Apotheosis switch is needed. Keep Hands-On Vanilla's `smithing_table=true` to retain its ordinary smithing interaction. The server's `stations.socketing` and `stations.sigils` control the two types of immersive work. Recover any staged items after a rule change.
 
 | Section | Keys and defaults | Use |
 |---|---|---|
@@ -109,11 +109,11 @@ gemCuttingFailureCost = "DUST"
 
 ### Uncapped / high-power jewelry preset
 
-Allows Masterwork jewelry to keep its `2`-socket floor, unlocks Ancient worn affix scaling, and raises active affixes to `3`:
+Allows Masterwork jewelry to keep its `2`-socket floor, unlocks Mythic worn affix scaling, and raises active affixes to `3`:
 
 ```toml
 [jewelry]
-	maxRarity = "apotheosis:ancient"
+	maxRarity = "apotheosis:mythic"
 	affixValueMultiplier = 0.75
 	gemValueMultiplier = 0.75
 	maxSockets = 2

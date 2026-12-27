@@ -8,15 +8,14 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 | | |
 |---|---|
-| Loader | forge-1.20.1 |
-| Minecraft | 1.20.1 |
-| Forge | 47.4.23 |
-| Java | 17 |
-| Gradle | 8.8 |
-| ForgeGradle | 6.0.54 |
-| Mappings | official 1.20.1 |
-| Parchment plugin | no |
-| Mixins | yes |
+| Loader | neoforge-1.21.1 |
+| Minecraft | 1.21.1 |
+| NeoForge | 21.1.268 |
+| Java | 21 |
+| Gradle | 9.2.1 |
+| ModDevGradle | 2.0.148 |
+| Mappings | Mojmap + Parchment |
+| Mixins | no |
 | Datagen wired into resources | no |
 
 ## Source layout
@@ -30,15 +29,15 @@ com.otectus.immersiveapotheosis.bridge.runicskills   1 file
 com.otectus.immersiveapotheosis.bridge.smithing      1 file
 com.otectus.immersiveapotheosis.bridge.tanning       2 files
 com.otectus.immersiveapotheosis.category             5 files
-com.otectus.immersiveapotheosis.client               13 files
-com.otectus.immersiveapotheosis.client.compat.jade   2 files
+com.otectus.immersiveapotheosis.client               15 files
+com.otectus.immersiveapotheosis.client.compat.jade   3 files
 com.otectus.immersiveapotheosis.client.compat.jei    3 files
 com.otectus.immersiveapotheosis.client.scene         5 files
 com.otectus.immersiveapotheosis.command              1 file
 com.otectus.immersiveapotheosis.config               3 files
 com.otectus.immersiveapotheosis.minigame             24 files
 com.otectus.immersiveapotheosis.mixin                20 files
-com.otectus.immersiveapotheosis.mixin.client         6 files
+com.otectus.immersiveapotheosis.mixin.client         8 files
 com.otectus.immersiveapotheosis.network              12 files
 com.otectus.immersiveapotheosis.session              7 files
 com.otectus.immersiveapotheosis.station              19 files
@@ -51,7 +50,7 @@ com.otectus.immersiveapotheosis.world                18 files
 
 | id | field | type | declared in |
 |---|---|---|---|
-| `station` | `STATION` | `BlockEntityType<StationBlockEntity>` | src/main/java/com/otectus/immersiveapotheosis/world/StationBlockEntities.java |
+| `station` | `STATION` | `BlockEntityType<?>, BlockEntityType<Stati...` | src/main/java/com/otectus/immersiveapotheosis/world/StationBlockEntities.java |
 
 ## Data generation
 
@@ -79,34 +78,44 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 
 
+
 ## Current focus
 
-Immersive Apotheosis v1.2.0 — fully hands-on, diegetic, GUI-free workstation overhaul across all six Apotheosis
-station families on protocol 3.3.
+Immersive Apotheosis v1.2.0 (NeoForge 1.21.1 / Apotheosis 8.9.1) — full functional, behavioral, and visual parity
+with the Forge 1.20.1 hands-on, diegetic, GUI-free workstation overhaul across all six Apotheosis station families on
+protocol 3.3.
 
 ## Roadmap
 
-- [x] v1.2.0 unified hands-on in-world framework, six stations, hardened bridges, assets, discovery, and verification.
+- [x] v1.2.0 NeoForge 1.21.1 port — all 11 workflows across 6 workstations, Apotheosis 8.9.1 native APIs, 53 jewelry affixes, companion mod bridges, dedicated-server & client verification.
 
 ## Decisions
 
-- 1.2.0: Protocol bumped to `3.3` (`WorkDefinition.VERSION = 3`, 9 bounded wire packets in `ModNetwork`). All six
-  stations (`simple_reforging`, `reforging`, `salvaging`, `gem_cutting`, `augmenting`, `socketing`/sigils) operate
-  directly in-world with zero station GUIs via `StationRouter` + `StationController` + `StationWorkHandler`.
-- 1.2.0: Persistent station state lives under `ForgeData["immersive_apotheosis:station"]` (schema v1). Reforging,
-  Salvaging, and Augmenting reuse native Apotheosis block entities; Gem Cutting and Smithing Tables use retrofitted
-  `StationBlockEntity` (`GemCuttingHostMixin` / `SmithingHostMixin` implementing `EntityBlock` directly so `reobfJar`
-  emits `m_142194_`).
+- 1.2.0 (NeoForge 1.21.1): Protocol `3.3` (`WorkDefinition.VERSION = 3`) carried via NeoForge `CustomPacketPayload` +
+  `PayloadRegistrar` (9 bounded packets in `ModNetwork`). All six stations (`simple_reforging`, `reforging`,
+  `salvaging`, `gem_cutting`, `augmenting`, `socketing`/sigils) operate directly in-world with zero station GUIs via
+  `StationRouter` + `StationController` + `StationWorkHandler`.
+- 1.2.0 (NeoForge 1.21.1): Persistent station state lives under `BlockEntity#getPersistentData()` (`"immersive_apotheosis:station"`,
+  schema v1, `HolderLookup.Provider`-aware item serialization). Reforging, Salvaging, and Augmenting reuse native
+  Apotheosis block entities; Gem Cutting and Smithing Tables use retrofitted `StationBlockEntity` (`GemCuttingHostMixin`
+  / `SmithingHostMixin` implementing `EntityBlock`).
+- 1.2.0 (NeoForge 1.21.1): Adapted natively to Apotheosis 8.9.1 — `DataComponents`, 5 rarities (`common..mythic`),
+  `Purity` (`cracked..perfect`) & data-driven `PurityUpgradeRecipe`, `AugmentingMenu` XP + sigil costs, `LootCategory`
+  `DeferredRegister`, `MaliceRecipe`/`SupremacyRecipe` non-suppression, and 53 built-in jewelry affixes satisfying
+  Apotheosis 8.x `stat`/`basic_effect`/`ability` loot rules across all four forms.
+- 1.2.0 (NeoForge 1.21.1): `StationJadePlugin` isolates all client-only types inside `StationJadeClient` so Jade's
+  server-side `@WailaPlugin` scan loads cleanly on dedicated servers.
+- 1.2.0 (NeoForge 1.21.1): `ApotheosisJewelryEffect#onOutgoingDamage` uses a `ThreadLocal` re-entrancy guard against
+  recursive secondary attack damage from ability affixes (`ExecutingAffix`, `ThunderstruckAffix`, or datapack affixes).
+- 1.2.0 (NeoForge 1.21.1): ApothicCurios has no 1.21.1 release; `@Pseudo` `ApothicCuriosMixin` remains isolated and
+  dormant (`Status.ABSENT`).
 - 1.2.0: `api/IStationAssistSource` + `station_assist_source` IMC cover all six station kinds (including
   `immersive_apotheosis:augmenting`) while preserving legacy `IPerformanceAssistSource` binary compatibility.
-- 1.2.0: Typed mixins (`GemBonusAccessor`, `SalvageOutputsAccessor`, `JewelryModifierMixin`) replace reflection,
-  recipe replacement, and blanket LEGS modifier clearing; Runic Skills actor scoping is capability-probed in
-  `bridge/runicskills/RunicSkillsBridge`.
 - 1.2.0: `WorkAutoplay` and `WorldGestureDriver` live strictly in `src/testSupport` and are excluded from the
   production jar.
-- 1.1.0: `api/ImmersiveApotheosisAPI` is the only public surface; performed salvage overflow routes via
-  `SalvagingMenu#giveItem` (`SalvagingMenuInvoker`) so Runic Skills hooks apply to both hands-on and native salvage.
 
 ## Known issues
 
-_None blocking release._
+- Upstream Jade 15.11.0 throws a dev-environment-only `AssertionError` for missing `config.jade.plugin_immersive_smithing.*`
+  translations in read-only `immersive-smithing-neoforge-1.21.1-1.3.6.jar` (not triggered in production environments;
+  `StationJadePlugin` itself passes cleanly).

@@ -1,25 +1,25 @@
 package com.otectus.immersiveapotheosis.mixin;
 
 import com.otectus.immersiveapotheosis.category.JewelryCategories;
-import dev.shadowsoffire.apotheosis.adventure.AdventureEvents;
-import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraftforge.event.ItemAttributeModifierEvent;
+import dev.shadowsoffire.apotheosis.AdventureEvents;
+import dev.shadowsoffire.apothic_attributes.modifiers.StackAttributeModifiersEvent;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Scopes Apotheosis's own {@code AdventureEvents#affixModifiers} to skip the unused {@link EquipmentSlot#LEGS}
- * proxy slot for Immersive Jewelry pieces, replacing the blanket {@code event.clearModifiers()} in
- * {@code JewelryRules} so unrelated mods' LEGS modifiers remain intact (§4.1 / D13).
+ * Scopes Apotheosis's own {@code AdventureEvents#affixModifiers} to skip Immersive Jewelry items
+ * (whose proxy slot group is {@code ALObjects.EquipmentSlotGroups.LEGS}), so unrelated mods' stack
+ * attribute modifiers remain untouched while {@code WornAffixes} / {@code ApotheosisJewelryEffect}
+ * applies scaled, capped modifiers through Immersive Jewelry's worn slots (§4.1 / D13).
  */
 @Mixin(value = AdventureEvents.class, remap = false)
 public abstract class JewelryModifierMixin {
 
     @Inject(method = "affixModifiers", at = @At("HEAD"), cancellable = true, remap = false)
-    private void immersiveapotheosis$skipJewelryProxySlot(ItemAttributeModifierEvent event, CallbackInfo ci) {
-        if (event.getSlotType() == EquipmentSlot.LEGS && JewelryCategories.formOf(event.getItemStack()) != null) {
+    private void immersiveapotheosis$skipJewelryProxySlot(StackAttributeModifiersEvent event, CallbackInfo ci) {
+        if (JewelryCategories.formOf(event.getItemStack()) != null) {
             ci.cancel();
         }
     }

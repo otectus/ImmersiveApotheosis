@@ -7,17 +7,20 @@ import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.Optional;
@@ -40,7 +43,7 @@ public final class HostGameTests {
         for (int i = 0; i < cases.length; i++) {
             BlockPos local = new BlockPos(i % 4, 1, i / 4);
             BlockPos abs = h.absolutePos(local);
-            var block = ForgeRegistries.BLOCKS.getValue(new ResourceLocation((String) cases[i][0]));
+            var block = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.parse((String) cases[i][0])).orElse(null);
             h.assertTrue(block != null, "Block exists: " + cases[i][0]);
             h.setBlock(local, block);
             StationKind expected = (StationKind) cases[i][1];
@@ -58,11 +61,11 @@ public final class HostGameTests {
                     .phase(StationRecord.Phase.OUTPUT).build();
             host.get().writeRecord(rec);
             ItemStack picked = new ItemStack(block.asItem());
-            host.get().blockEntity().saveToItem(picked);
-            boolean leaked = picked.hasTag()
-                    && picked.getTag().contains("BlockEntityTag")
-                    && picked.getTag().getCompound("BlockEntityTag").contains("ForgeData")
-                    && picked.getTag().getCompound("BlockEntityTag").getCompound("ForgeData").contains(StationRecord.NBT_KEY);
+            host.get().blockEntity().saveToItem(picked, h.getLevel().registryAccess());
+            CustomData beData = picked.get(DataComponents.BLOCK_ENTITY_DATA);
+            CompoundTag beTag = beData != null ? beData.copyTag() : new CompoundTag();
+            boolean leaked = beTag.getCompound("NeoForgeData").contains(StationRecord.NBT_KEY)
+                    || beTag.getCompound("ForgeData").contains(StationRecord.NBT_KEY);
             h.assertTrue(!leaked, "Private station record must never leak into pick-block item on " + expected);
         }
         h.succeed();
@@ -72,11 +75,11 @@ public final class HostGameTests {
     public static void removingHostDropsCustomRolesAndNativeSlotsExactlyOnce(GameTestHelper h) {
         BlockPos local = new BlockPos(2, 1, 2);
         BlockPos abs = h.absolutePos(local);
-        h.setBlock(local, ForgeRegistries.BLOCKS.getValue(new ResourceLocation("apotheosis:reforging_table")));
+        h.setBlock(local, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("apotheosis", "reforging_table")));
         StationHost host = StationHosts.resolveOrCreate(h.getLevel(), abs).orElseThrow();
 
         // Place 1 custom TARGET sword + 3 native materials in slot 0
-        host.setNative(0, new ItemStack(TestSupport.item("apotheosis:rare_material"), 3));
+        host.setNative(0, new ItemStack(TestSupport.material("rare"), 3));
         StationRecord rec = host.readRecord().toBuilder()
                 .phase(StationRecord.Phase.STAGED)
                 .putRole(StationRecord.Role.TARGET, 0, new ItemStack(Items.DIAMOND_SWORD))
@@ -91,7 +94,7 @@ public final class HostGameTests {
         int mats = 0;
         for (ItemEntity e : drops) {
             if (e.getItem().is(Items.DIAMOND_SWORD)) swords += e.getItem().getCount();
-            if (e.getItem().is(TestSupport.item("apotheosis:rare_material"))) mats += e.getItem().getCount();
+            if (e.getItem().is(TestSupport.material("rare"))) mats += e.getItem().getCount();
         }
         h.assertTrue(swords == 1, "Custom TARGET dropped exactly once, got " + swords);
         h.assertTrue(mats == 3, "Native materials dropped exactly once, got " + mats);

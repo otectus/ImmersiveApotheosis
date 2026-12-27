@@ -1,16 +1,15 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.minigame.WorkDefinition;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 4 S->C: Authoritative work descriptor sent strictly AFTER binding (§2.5).
@@ -28,7 +27,11 @@ public record StartS2C(
         int limit,
         int stepMs,
         int variant
-) {
+) implements CustomPacketPayload {
+    public static final Type<StartS2C> TYPE = new Type<>(ImmersiveApotheosis.id("start"));
+    public static final StreamCodec<FriendlyByteBuf, StartS2C> STREAM_CODEC =
+            StreamCodec.ofMember(StartS2C::encode, StartS2C::decode);
+
     public static final int VARIANT_FULL = 0;
     public static final int VARIANT_SHORT_SEVER = 1;
 
@@ -42,6 +45,11 @@ public record StartS2C(
         if (variant != VARIANT_FULL && variant != VARIANT_SHORT_SEVER) {
             throw new IllegalArgumentException("unknown variant: " + variant);
         }
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -84,10 +92,5 @@ public record StartS2C(
         }
         StationWire.ensureFullyRead(buf);
         return new StartS2C(h, txId, kind, op, tier, seed, assist, startTick, limit, stepMs, variant);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onStart(this));
-        ctx.get().setPacketHandled(true);
     }
 }

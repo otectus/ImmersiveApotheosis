@@ -7,7 +7,7 @@ import com.otectus.immersiveapotheosis.config.ServerConfig;
 import com.otectus.immersivesmithing.api.ImmersiveSmithingAPI;
 import com.otectus.immersivesmithing.quality.MakersMark;
 import com.otectus.immersivesmithing.quality.QualityData;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -27,7 +27,7 @@ public final class SmithingBridge {
     /** Fine or Masterwork, for pieces a player forged (a Maker's Mark) that are not Faulty. */
     static CraftGrades.Grade grade(ItemStack stack) {
         if (!BridgeBootstrap.active("immersive_smithing")) return CraftGrades.Grade.NONE;
-        if (stack.getTag() == null || !stack.getTag().contains(QualityData.ROOT)) return CraftGrades.Grade.NONE;
+        if (!QualityData.has(stack)) return CraftGrades.Grade.NONE;
         Optional<QualityData> quality = QualityData.get(stack);
         if (quality.isEmpty() || quality.get().faulty() || MakersMark.get(stack).isEmpty()) return CraftGrades.Grade.NONE;
         return switch (quality.get().quality()) {

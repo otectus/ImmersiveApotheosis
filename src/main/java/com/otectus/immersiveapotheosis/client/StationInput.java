@@ -15,19 +15,19 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.InputEvent;
-import net.minecraftforge.client.event.MovementInputUpdateEvent;
-import net.minecraftforge.client.settings.IKeyConflictContext;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.InputEvent;
+import net.neoforged.neoforge.client.event.MovementInputUpdateEvent;
+import net.neoforged.neoforge.client.settings.IKeyConflictContext;
 import org.lwjgl.glfw.GLFW;
 
 /**
  * Active-station input router: remappable keys, mouse-delta capture, world-ray projection,
  * accessible keyboard cursor, toggle-hold, button swap, and double-Escape abandonment (§2.4 & §6.3).
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
 public final class StationInput {
     private static final String CATEGORY = "key.categories.immersive_apotheosis";
 
@@ -400,8 +400,8 @@ public final class StationInput {
                 || (active != null && mc.hitResult instanceof BlockHitResult bhr
                         && bhr.getType() == HitResult.Type.BLOCK && bhr.getBlockPos().equals(active));
         if (!aimedAtHost) return;
-        if (Math.abs(event.getScrollDelta()) < 0.01) return;
-        StationClient.sendIntent(event.getScrollDelta() > 0 ? StationIntentC2S.ACTION_PREV : StationIntentC2S.ACTION_NEXT, 0);
+        if (Math.abs(event.getScrollDeltaY()) < 0.01) return;
+        StationClient.sendIntent(event.getScrollDeltaY() > 0 ? StationIntentC2S.ACTION_PREV : StationIntentC2S.ACTION_NEXT, 0);
         event.setCanceled(true);
     }
 

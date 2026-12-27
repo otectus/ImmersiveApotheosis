@@ -9,22 +9,26 @@ import com.otectus.immersiveapotheosis.station.StationReason;
 import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.crafting.RecipeType;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -72,10 +76,10 @@ public final class SmithingRouteGameTests {
         menu.getSlot(2).set(new ItemStack(Items.GOLD_INGOT));
         menu.createResult();
         ItemStack trimResult = menu.getSlot(SmithingMenu.RESULT_SLOT).getItem();
-        h.assertTrue(trimResult.is(Items.DIAMOND_CHESTPLATE) && trimResult.hasTag(),
+        h.assertTrue(trimResult.is(Items.DIAMOND_CHESTPLATE) && trimResult.has(DataComponents.TRIM),
                 "Vanilla Armor Trim MUST survive untouched in SmithingMenu, got " + trimResult);
 
-        if (!net.minecraftforge.fml.ModList.get().isLoaded("immersive_smithing")) {
+        if (!ModList.get().isLoaded("immersive_smithing")) {
             menu.getSlot(0).set(new ItemStack(Items.NETHERITE_UPGRADE_SMITHING_TEMPLATE));
             menu.getSlot(1).set(new ItemStack(Items.DIAMOND_SWORD));
             menu.getSlot(2).set(new ItemStack(Items.NETHERITE_INGOT));
@@ -89,9 +93,9 @@ public final class SmithingRouteGameTests {
         ItemStack template = new ItemStack(Items.SPIRE_ARMOR_TRIM_SMITHING_TEMPLATE);
         ItemStack base = new ItemStack(Items.DIAMOND_SWORD);
         ItemStack addition = new ItemStack(Items.ECHO_SHARD);
-        var matches = h.getLevel().getRecipeManager().getRecipesFor(net.minecraft.world.item.crafting.RecipeType.SMITHING,
-                new net.minecraft.world.SimpleContainer(template, base, addition), h.getLevel());
-        h.assertTrue(matches.size() >= 2 && matches.get(0).getId().getPath().equals("test_competing_smithing"),
+        var matches = h.getLevel().getRecipeManager().getRecipesFor(RecipeType.SMITHING,
+                new SmithingRecipeInput(template, base, addition), h.getLevel());
+        h.assertTrue(matches.size() >= 2 && matches.get(0).id().getPath().equals("test_competing_smithing"),
                 "Fixture must have a competing, uncovered first recipe " + matches);
         menu.getSlot(0).set(template);
         menu.getSlot(1).set(base);
@@ -101,6 +105,15 @@ public final class SmithingRouteGameTests {
         h.assertTrue(taken.is(Items.ACACIA_BUTTON) && taken.getCount() == 1
                         && !menu.getSlot(0).hasItem() && !menu.getSlot(1).hasItem() && !menu.getSlot(2).hasItem(),
                 "Non-covered winner must be takeable exactly once");
+
+        // Apotheosis 8.x Malice and Supremacy smithing recipes are never suppressed by Immersive Apotheosis.
+        for (var holder : h.getLevel().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
+            String path = holder.id().getPath();
+            if ("malice".equals(path) || "supremacy".equals(path)) {
+                h.assertTrue(!SmithingRoute.isSuppressedCoveredMenuWinner(holder.value()),
+                        "Apotheosis 8.x " + path + " smithing recipe must not be suppressed");
+            }
+        }
         h.succeed();
     }
 
@@ -110,20 +123,16 @@ public final class SmithingRouteGameTests {
         BlockPos local = TestSupport.TABLE;
         h.setBlock(local, Blocks.SMITHING_TABLE);
 
-        // Craft sword with 2 real gems in NBT, then lower socket count to 1 -> 1 hidden gem!
+        // Craft sword with 2 real gems in SOCKETED_GEMS component, then lower socket count to 1 -> 1 hidden gem!
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         ItemStack gem = TestSupport.findCompatibleGem(h, sword);
         h.assertTrue(!gem.isEmpty(), "Compatible gem exists");
         SocketHelper.setSockets(sword, 1);
-        CompoundTag afx = sword.getOrCreateTagElement(SocketHelper.AFFIX_DATA);
-        ListTag gemsList = new ListTag();
-        gemsList.add(gem.copy().save(new CompoundTag()));
-        gemsList.add(gem.copy().save(new CompoundTag()));
-        afx.put(SocketHelper.GEMS, gemsList);
+        sword.set(Apoth.Components.SOCKETED_GEMS, ItemContainerContents.fromItems(List.of(gem.copy(), gem.copy())));
 
         h.assertTrue(SmithingRoute.hasHiddenOrMalformedGems(sword), "Detected hidden gem above socket count");
 
-        TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Adventure.Items.SIGIL_OF_WITHDRAWAL.get()), false);
+        TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Apoth.Items.SIGIL_OF_WITHDRAWAL.value()), false);
         TestSupport.useRole(h, p, local, StationRecord.Role.BASE, 0, sword, false);
 
         StationHost host = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
@@ -142,11 +151,11 @@ public final class SmithingRouteGameTests {
         try {
             ItemStack nearlyBroken = new ItemStack(Items.IRON_SWORD);
             nearlyBroken.setDamageValue(nearlyBroken.getMaxDamage() - 1);
-            int wear = SmithingExecution.precomputeSocketFailureWear(nearlyBroken, p, UUID.randomUUID());
+            int wear = SmithingExecution.precomputeSocketFailureWear(h.getLevel(), nearlyBroken, p, UUID.randomUUID());
             h.assertTrue(wear == 0, "1-durability-left item must take 0 wear so it can never break, got " + wear);
 
             ItemStack fresh = new ItemStack(Items.IRON_SWORD);
-            int bounded = SmithingExecution.precomputeSocketFailureWear(fresh, p, UUID.randomUUID());
+            int bounded = SmithingExecution.precomputeSocketFailureWear(h.getLevel(), fresh, p, UUID.randomUUID());
             h.assertTrue(bounded > 0, "Configured wear=500 should apply bounded positive wear to fresh sword, got " + bounded);
             ItemStack after = SmithingExecution.applyBoundedFailureWear(fresh, bounded, p);
             h.assertTrue(!after.isEmpty() && after.getDamageValue() <= after.getMaxDamage() - 1,

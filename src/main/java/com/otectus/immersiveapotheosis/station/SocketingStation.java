@@ -82,13 +82,13 @@ public final class SocketingStation implements StationAdapter {
         if (base.isEmpty()) return BindResult.fail(StationReason.NO_TARGET);
 
         int boundedWear = fresh.op() == StationRecord.Op.SOCKET
-                ? SmithingExecution.precomputeSocketFailureWear(base, player, txId)
+                ? SmithingExecution.precomputeSocketFailureWear(host.level(), base, player, txId)
                 : 0;
 
         StationRecord.TxRecord tx = new StationRecord.TxRecord(
                 txId, fresh.op(), StationRecord.TxStatus.RESERVED, ruleEpoch,
                 false, 0, 0, 0, 0,
-                fresh.recipe().getId(), boundedWear,
+                fresh.recipeId(), boundedWear,
                 ItemStack.EMPTY, List.of(), List.of(),
                 StationRecord.HookState.NONE, "RELEASE_LOCKED", bypass, 1);
 
@@ -102,7 +102,7 @@ public final class SocketingStation implements StationAdapter {
         }
         host.writeRecord(next);
 
-        BindContext ctx = new BindContext(fresh.op(), fresh.recipe().getId(), boundedWear);
+        BindContext ctx = new BindContext(fresh.op(), fresh.recipeId(), boundedWear);
         return BindResult.bound(next, fresh.quote().tier(), false, ctx, new int[4]);
     }
 

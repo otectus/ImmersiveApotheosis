@@ -4,19 +4,21 @@ import com.otectus.immersiveapotheosis.config.ServerConfig;
 import com.otectus.immersiveapotheosis.minigame.Performance;
 import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingRecipe;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingRecipe;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /**
  * Pure server-side planning for batch dismantling on the Salvaging Table (§3.3).
- * Snapshots every per-unit output range independently (preserving tags, zero minima, and repeated outputs).
+ * Matches all applicable {@link SalvagingRecipe}s per item (matching Apotheosis 8.x multi-recipe salvaging)
+ * and snapshots every per-output range independently (preserving components, zero minima, and repeated outputs).
  */
 public final class SalvagePlan {
 
@@ -54,6 +56,7 @@ public final class SalvagePlan {
         int maxTier = 0;
         int embeddedGems = 0;
         int estimatedMaxStacks = 0;
+        var reg = level.registryAccess();
 
         for (int srcIdx = 0; srcIdx < batchEntries.size(); srcIdx++) {
             StationRecord.RoleEntry entry = batchEntries.get(srcIdx);
@@ -61,34 +64,39 @@ public final class SalvagePlan {
             if (unit.isEmpty() || unit.getCount() != 1) {
                 return Result.invalid(StationReason.INVALID_DATA);
             }
-            SalvagingRecipe recipe = SalvagingMenu.findMatch(level, unit);
-            if (recipe == null) {
+            List<RecipeHolder<SalvagingRecipe>> matches = SalvagingMenu.findMatch(level, unit);
+            if (matches.isEmpty()) {
                 // Stale or removed recipe in a mixed batch disables the seal until removed; never deletes the item.
                 return Result.invalid(StationReason.NO_RECIPE);
             }
-            fp.append(entry.index()).append(':').append(recipe.getId()).append(':')
-                    .append(StationInventory.stackFingerprint(unit)).append(';');
+            fp.append(entry.index()).append(':');
+            for (RecipeHolder<SalvagingRecipe> rh : matches) {
+                fp.append(rh.id()).append(',');
+            }
+            fp.append(':').append(StationInventory.stackFingerprint(unit, reg)).append(';');
             maxTier = Math.max(maxTier, StationRules.tier(unit));
             embeddedGems += (int) SocketHelper.getGems(unit).streamValidGems().count();
 
-            List<SalvagingRecipe.OutputData> outputs = recipe.getOutputs();
-            for (int ord = 0; ord < outputs.size(); ord++) {
-                SalvagingRecipe.OutputData od = outputs.get(ord);
-                ItemStack outStack = od.getStack().copy();
-                if (outStack.isEmpty()) continue;
-                int[] bounds = SalvagingMenu.getSalvageCounts(od, unit);
-                int min = Math.max(0, bounds[0]);
-                int max = Math.max(min, bounds[1]);
-                if (ranges.size() >= StationRecord.MAX_OUTPUT_DESCRIPTORS) {
-                    return Result.invalid(StationReason.OVERSIZED);
+            int ord = 0;
+            for (RecipeHolder<SalvagingRecipe> rh : matches) {
+                List<SalvagingRecipe.OutputData> outputs = rh.value().getOutputs();
+                for (SalvagingRecipe.OutputData od : outputs) {
+                    ItemStack outStack = od.stack().copy();
+                    if (outStack.isEmpty()) continue;
+                    int[] bounds = SalvagingMenu.getSalvageCounts(od, unit);
+                    int min = Math.max(0, bounds[0]);
+                    int max = Math.max(min, bounds[1]);
+                    if (ranges.size() >= StationRecord.MAX_OUTPUT_DESCRIPTORS) {
+                        return Result.invalid(StationReason.OVERSIZED);
+                    }
+                    StationRecord.SalvageRange sr = new StationRecord.SalvageRange(outStack, min, max, srcIdx, ord++);
+                    ranges.add(sr);
+                    live.add(new LiveDescriptor(unit.copy(), od, sr));
+                    totalMin += min;
+                    totalMax += max;
+                    int maxStackSize = Math.max(1, outStack.getMaxStackSize());
+                    estimatedMaxStacks += (max + maxStackSize - 1) / maxStackSize;
                 }
-                StationRecord.SalvageRange sr = new StationRecord.SalvageRange(outStack, min, max, srcIdx, ord);
-                ranges.add(sr);
-                live.add(new LiveDescriptor(unit.copy(), od, sr));
-                totalMin += min;
-                totalMax += max;
-                int maxStackSize = Math.max(1, outStack.getMaxStackSize());
-                estimatedMaxStacks += (max + maxStackSize - 1) / maxStackSize;
             }
         }
 

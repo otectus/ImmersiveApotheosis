@@ -1,6 +1,6 @@
 # Hands-on workstations
 
-On Forge 1.20.1, Immersive Apotheosis 1.2.0 uses five Apotheosis tables and the vanilla Smithing Table. Enable Apotheosis Adventure. The tools appear as you work. You do not need a hammer, wheel or other tool item in your inventory.
+On NeoForge 1.21.1, Immersive Apotheosis 1.2.0 uses five Apotheosis tables and the vanilla Smithing Table. The tools appear as you work. You do not need a hammer, wheel or other tool item in your inventory.
 
 ## Your first job
 
@@ -25,13 +25,13 @@ Rebind station keys in Options → Controls. Tool prompts show current bindings.
 
 ## Simple Reforging Table
 
-Place eligible gear in the middle, rarity material on the left and Sigils of Rebirth on the right. Check the material cap. With stock recipes, Simple accepts Rare but rejects Epic. Pick one of the three offers. Compare its affixes, material, sigils, level requirement and exact XP **points**. The level check and points debit are different.
+Place eligible gear in the middle, Apotheosis rarity material on the left (`Mysterious Scrap Metal`, `Timeworn Fabric`, `Luminous Crystal Shard`, etc.), and Sigils of Rebirth on the right. Check the material cap. With stock Apotheosis 8.9.1 recipes, Simple accepts up to Rare and rejects Epic. Pick one of the three offers. Compare its affixes, material, sigils, level requirement and exact XP **points**. The level check and points debit are different.
 
 Heat each binding with secondary and release within its band. Center the hammer on the marked stud. Charge primary and release at the target force. Use secondary to reheat as needed. Watch the compressed studs and trace the seal with primary along the indicated channel.
 
 ## Reforging Table
 
-Use the same sequence on the higher-tier table. The silver and violet fittings distinguish it from Simple. Check the live cap and price again. With larger patterns, center each contact before releasing. Heat, strike strength and alignment can affect the finished roll.
+Use the same sequence on the higher-tier table. The silver and violet fittings distinguish it from Simple. Check the live cap and price again (`Arcane Sands` for Epic, `Godforged Pearl` for Mythic). With larger patterns, center each contact before releasing. Heat, strike strength and alignment can affect the finished roll.
 
 Both tables spend the full native price on bind. Stable or Perfect keeps the chosen roll. Frayed retains 75% of each rolled level within its rarity range by default, Weak retains 45%. Neither gives a new choice of affixes. A failed or interrupted reforge returns the original equipment with the price spent.
 
@@ -46,27 +46,27 @@ Collect from the six output slots and follow the overflow prompt. Clear space in
 
 ## Gem Cutting Table
 
-Stage the main gem, Gem Dust, a twin of the same definition and rarity, and matching material. The stock upgrade requires a next tier and the recipe's dust amount. Where those tiers exist, use three current-tier materials, one next-tier or nine previous-tier. Pack recipes can differ.
+Stage the main gem, Gem Dust, a twin of the same gem definition and `Purity` (`Cracked` through `Flawless`), and matching rarity material. Apotheosis 8.9.1 evaluates gem cutting via data-driven `PurityUpgradeRecipe` (`data/apotheosis/recipe/gem_cutting/*.json`), which accepts 1 next-tier material, 3 current-tier materials, or 9 previous-tier materials where those tiers exist. Pack recipes can differ.
 
-Drag with secondary to align the notches. Grind with primary toward the indicated depth. The heat collar is independent of depth. Lift to cool, keep heat at or below 76% and lift near target to lock the facet. Repeat, then sweep every unfinished rim with secondary to polish. Stable or better upgrades the gem. Perfect returns half the actual dust spent by default, rounded down. Failure keeps both gems and spends dust and material by default. Check remaining stock before starting over.
+Drag with secondary to align the notches. Grind with primary toward the indicated depth. The heat collar is independent of depth. Lift to cool, keep heat at or below 76% and lift near target to lock the facet. Repeat, then sweep every unfinished rim with secondary to polish. Stable or better upgrades the gem's purity. Perfect returns half the actual dust spent by default, rounded down. Failure keeps both gems and spends dust and material by default. Check remaining stock before starting over.
 
 ## Augmenting Table
 
-Place affixed equipment and Sigils of Enhancement. Select an eligible affix and inspect its normalized roll. Paging keeps the selection. A maximum roll cannot be upgraded and reroll needs a legal alternative.
+Place affixed equipment and Sigils of Enhancement. Select an eligible affix and inspect its normalized roll. Paging keeps the selection. A maximum roll cannot be upgraded and reroll needs a legal alternative. In Apotheosis 8.9.1, augmenting requires both Sigils of Enhancement **and** Apotheosis's configured XP level cost (`AdventureConfig.upgradeLevelCost` / `rerollLevelCost`, shown on the live quote and checked before binding).
 
-- **Upgrade** spends **two sigils** to improve the selected affix. Follow the rising rune marks.
-- **Reroll** spends **one sigil** for a random eligible replacement. The forked mark identifies the outgoing choice. You cannot preview the random replacement.
+- **Upgrade** spends **two sigils** plus the configured upgrade XP cost to improve the selected affix. Follow the rising rune marks.
+- **Reroll** spends **one sigil** plus the configured reroll XP cost for a random eligible replacement. The forked mark identifies the outgoing choice. You cannot preview the random replacement.
 
 Hold secondary on successive nodes and release in the charge band. Bind with primary on the beat. The native change is already paid for at bind. Even if your performance is interrupted, collect the changed item. Compare the settled roll with the original where available. A roll percentage describes position in the roll range, not the numerical stat bonus.
 
 ## Smithing Table
 
-Use an empty idle table normally for vanilla smithing. Side faces and the rear strip retain ordinary access where available. The front rim returns staged stock. To work hands-on, place a supported addition on its right mark or crouch-use a recognized base on its mark. The winning recipe controls eligibility. With a [supported Hands-On Vanilla installation](COMPATIBILITY.md#runecraft-rpg-and-graphics-options), leave smithing enabled. A normal empty-hand click opens its workspace. Use the marked areas for Apotheosis jobs. After withdrawal, check the inventory for both the equipment and the loose gems before using the table again.
+Use an empty idle table normally for vanilla smithing, armor trims, Netherite upgrades, and Apotheosis Malice/Supremacy recipes. Side faces and the rear strip retain ordinary access where available. The front rim returns staged stock. To work hands-on, place a supported addition on its right mark or crouch-use a recognized base on its mark. The winning recipe controls eligibility. With a [supported Hands-On Vanilla installation](COMPATIBILITY.md#hands-on-vanilla-and-diegesis), leave smithing enabled. A normal empty-hand click opens its workspace. Use the marked areas for Apotheosis jobs. After withdrawal, check the inventory for both the equipment and the loose gems before using the table again.
 
 | Job | What to stage and watch | Successful result |
 |---|---|---|
 | Set a gem | Gear with room and a compatible gem. Center the gem over its seat | The selected socket fills |
-| Add sockets | Eligible gear and a matching socket addition, including supported pack variants. Align the hollow die | The live recipe increases capacity |
+| Add sockets | Eligible gear and a matching socket addition (`Sigil of Socketing` or pack variants). Align the hollow die | The live recipe increases capacity up to its `max_sockets` |
 | Withdraw | Socketed gear and a Sigil of Withdrawal. Follow the outward jaws | The cleaned item and recovered valid gems |
 | Unname | Eligible named gear and a Sigil of Unnaming. Align the stamp and watch the nameplate | Name removed, affixes retained |
 

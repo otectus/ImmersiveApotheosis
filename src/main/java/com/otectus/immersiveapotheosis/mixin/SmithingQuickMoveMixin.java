@@ -8,6 +8,7 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.ResultContainer;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -37,8 +38,8 @@ public abstract class SmithingQuickMoveMixin extends AbstractContainerMenu {
         if (!((Object) this instanceof SmithingMenu smithing)) return;
         if (index != this.getResultSlot()) return;
 
-        SmithingRecipe selected = ((SmithingMenuAccessor) smithing).immersiveapotheosis$selectedRecipe();
-        if (selected != null && SmithingRoute.isSuppressedCoveredMenuWinner(selected)) {
+        RecipeHolder<SmithingRecipe> selected = ((SmithingMenuAccessor) smithing).immersiveapotheosis$selectedRecipe();
+        if (selected != null && SmithingRoute.isSuppressedCoveredMenuWinner(player != null ? player.level() : null, selected.value())) {
             ((SmithingMenuAccessor) smithing).immersiveapotheosis$setSelectedRecipe(null);
             this.resultSlots.setRecipeUsed(null);
             this.resultSlots.setItem(0, ItemStack.EMPTY);

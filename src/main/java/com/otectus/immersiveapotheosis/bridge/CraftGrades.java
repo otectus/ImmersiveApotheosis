@@ -2,7 +2,7 @@ package com.otectus.immersiveapotheosis.bridge;
 
 import com.otectus.immersiveapotheosis.config.ServerConfig;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -16,11 +16,11 @@ import java.util.function.Function;
 public final class CraftGrades {
     public enum Grade { NONE, FINE, MASTERWORK }
 
-    private record Source(String modId, ForgeConfigSpec.BooleanValue enabled, Function<ItemStack, Grade> grade) {}
+    private record Source(String modId, ModConfigSpec.BooleanValue enabled, Function<ItemStack, Grade> grade) {}
 
     private static final List<Source> SOURCES = new CopyOnWriteArrayList<>();
 
-    public static void register(String modId, ForgeConfigSpec.BooleanValue enabled, Function<ItemStack, Grade> grade) {
+    public static void register(String modId, ModConfigSpec.BooleanValue enabled, Function<ItemStack, Grade> grade) {
         SOURCES.add(new Source(modId, enabled, grade));
     }
 

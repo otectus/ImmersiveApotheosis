@@ -18,19 +18,25 @@ import com.otectus.immersiveapotheosis.testsupport.WorldGestureDriver;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationLayout;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.loot.LootController;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketedGems;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemInstance;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
+import dev.shadowsoffire.apotheosis.tiers.GenContext;
+import dev.shadowsoffire.apotheosis.tiers.WorldTier;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.ParticleStatus;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.SmithingScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -40,6 +46,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.GameRules;
@@ -51,12 +58,12 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.sound.PlaySoundEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.RenderFrameEvent;
+import net.neoforged.neoforge.client.event.sound.PlaySoundEvent;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
@@ -74,7 +81,7 @@ import java.util.function.Predicate;
  * across complete operational cycles, camera modes, failure states, lighting conditions, and edge cases.
  * Runs ONLY when {@code -Dimmersive_apotheosis.showcase=true} is passed (never affects normal smoke tests or prod).
  */
-@Mod.EventBusSubscriber(modid = SmokeTestAgent.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = SmokeTestAgent.MOD_ID, value = Dist.CLIENT)
 public final class ShowcaseAgent {
     private record Step(String name, int timeout, Predicate<Minecraft> done, @Nullable Consumer<Minecraft> action) {}
     private record StageOp(StationRecord.Role role, int index, boolean crouch, Function<Minecraft, ItemStack> stackFn) {}
@@ -100,8 +107,8 @@ public final class ShowcaseAgent {
     }
 
     @SubscribeEvent
-    public static void onRenderTick(TickEvent.RenderTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !enabled() || finished) return;
+    public static void onRenderTick(RenderFrameEvent.Post event) {
+        if (!enabled() || finished) return;
         VideoClipRecorder r = recorder;
         if (r != null) r.captureIfDue();
     }
@@ -126,8 +133,8 @@ public final class ShowcaseAgent {
     }
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || !enabled() || finished) return;
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (!enabled() || finished) return;
         Minecraft mc = Minecraft.getInstance();
         if (!initialized) {
             initialized = true;
@@ -239,18 +246,18 @@ public final class ShowcaseAgent {
         }
 
         // Edge case 1: CAP rejection (Epic material on Simple Reforging Table)
-        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.EPIC_MATERIAL.get(), 4), "reject_epic_cap");
+        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("epic"), 4), "reject_epic_cap");
         waitTicks("observe CAP rejection", 18);
         keyframe("reject_epic_cap");
 
         // Edge case 2: D08 Wrong item (Gem Dust into Rebirth slot)
-        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.GEM_DUST.get(), 4), "reject_dust_in_rebirth");
+        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.GEM_DUST.value(), 4), "reject_dust_in_rebirth");
         waitTicks("observe WRONG_ITEM rejection", 18);
 
         // Stage legal inputs
         doUse(0, StationRecord.Role.TARGET, 0, false, mc -> new ItemStack(Items.DIAMOND_SWORD), "stage_sword");
-        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 16), "stage_rare_mat");
-        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16), "stage_rebirth");
+        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("rare"), 16), "stage_rare_mat");
+        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16), "stage_rebirth");
 
         // Angle B: Low side profile & Angle D: Elevated rear/side overview
         moveView(0, -1.10, 0.0, 0.75, 0.5, 0.72, 0.5, "angle_B_low_side_staged");
@@ -295,8 +302,8 @@ public final class ShowcaseAgent {
         // Edge case 3: Arming count-in + FREE CANCEL via Escape (and observe post-cancel state!)
         moveView(0, 0.5, 0.0, 1.55, 0.5, 0.75, 0.5, "angle_A_free_cancel");
         doUse(0, StationRecord.Role.TARGET, 0, false, mc -> new ItemStack(Items.DIAMOND_SWORD), "stage_cancel_sword");
-        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 8), "stage_cancel_mat");
-        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 8), "stage_cancel_rebirth");
+        doUse(0, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("rare"), 8), "stage_cancel_mat");
+        doUse(0, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 8), "stage_cancel_rebirth");
         doUse(0, StationRecord.Role.CHOICE, 0, false, mc -> ItemStack.EMPTY, "select_cancel_I");
         doUse(0, StationRecord.Role.SEAL, 0, false, mc -> ItemStack.EMPTY, "arm_for_free_cancel");
         waitTicks("count-in halfway", 20);
@@ -320,8 +327,8 @@ public final class ShowcaseAgent {
         placeHost(4, "apotheosis:reforging_table");
         moveView(4, 0.5, 0.0, 1.55, 0.5, 0.72, 0.5, "angle_A_reforge_hud");
         doUse(4, StationRecord.Role.TARGET, 0, false, mc -> new ItemStack(Items.DIAMOND_SWORD), "stage_sword");
-        doUse(4, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.EPIC_MATERIAL.get(), 16), "stage_epic_mat");
-        doUse(4, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16), "stage_rebirth");
+        doUse(4, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("epic"), 16), "stage_epic_mat");
+        doUse(4, StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16), "stage_rebirth");
         doUse(4, StationRecord.Role.CHOICE, 0, false, mc -> ItemStack.EMPTY, "select_epic_I");
         waitTicks("show HUD discovery", 22);
         keyframe("hud_discovery_ready");
@@ -390,7 +397,7 @@ public final class ShowcaseAgent {
         for (int i = 0; i < 4; i++) {
             final int seed = 10 + i;
             doUse(8, StationRecord.Role.BATCH, i, false,
-                    mc -> LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), RandomSource.create(seed)),
+                    mc -> LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), GenContext.dummy(RandomSource.create(seed))),
                     "stage_rare_sword_" + i);
         }
         doUse(8, StationRecord.Role.BATCH, 4, false, ShowcaseAgent::socketedAffixedSword, "stage_socketed_sword_warning");
@@ -422,7 +429,7 @@ public final class ShowcaseAgent {
         for (int i = 0; i < 4; i++) {
             final int seed = 30 + i;
             doUse(8, StationRecord.Role.BATCH, i, false,
-                    mc -> LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), RandomSource.create(seed)),
+                    mc -> LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), GenContext.dummy(RandomSource.create(seed))),
                     "stage_interrupt_sword_" + i);
         }
         armAndWaitForWork(8, "salvage_interrupt_min");
@@ -451,17 +458,17 @@ public final class ShowcaseAgent {
         doUse(12, StationRecord.Role.TWIN, 0, false, ShowcaseAgent::commonGem, "reject_mismatched_twin");
         waitTicks("observe BAD_TWIN", 16);
         keyframe("reject_bad_twin");
-        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.MYTHIC_MATERIAL.get(), 4), "reject_wrong_mat");
+        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("mythic"), 4), "reject_wrong_mat");
         waitTicks("observe INVALID_MATERIAL", 18);
         keyframe("wrong_mat_test");
         // Retrieve wrongly-accepted Mythic material if planDeposit accepted it so valid cut can proceed cleanly!
         doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> ItemStack.EMPTY, "clear_wrong_mat");
         waitTicks("post clear wrong mat", 8);
 
-        // Stage exact valid Uncommon -> Rare (3 dust -> 50% refund = 1 left!)
+        // Stage exact valid Chipped -> Flawed (3 dust -> 50% refund = 1 left!)
         doUse(12, StationRecord.Role.TWIN, 0, false, ShowcaseAgent::uncommonGem, "stage_twin_uncommon");
-        doUse(12, StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Adventure.Items.GEM_DUST.get(), 3), "stage_exact_3_dust");
-        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.UNCOMMON_MATERIAL.get(), 4), "stage_uncommon_mat");
+        doUse(12, StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Apoth.Items.GEM_DUST.value(), 3), "stage_exact_3_dust");
+        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("uncommon"), 4), "stage_uncommon_mat");
 
         // Low-side & overhead inspection of 4 inputs at Y=17.15!
         moveView(12, -1.10, 0.0, 0.80, 0.5, 1.08, 0.5, "angle_B_cutting_staged_side");
@@ -485,8 +492,8 @@ public final class ShowcaseAgent {
         // Failed / Interrupted cut keeping BOTH gems!
         doUse(12, StationRecord.Role.GEM, 0, false, ShowcaseAgent::commonGem, "stage_fail_gem1");
         doUse(12, StationRecord.Role.TWIN, 0, false, ShowcaseAgent::commonGem, "stage_fail_gem2");
-        doUse(12, StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Adventure.Items.GEM_DUST.get(), 4), "stage_fail_dust");
-        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.COMMON_MATERIAL.get(), 4), "stage_fail_mat");
+        doUse(12, StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Apoth.Items.GEM_DUST.value(), 4), "stage_fail_dust");
+        doUse(12, StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("common"), 4), "stage_fail_mat");
         armAndWaitForWork(12, "cutting_failed_preserve_gems");
         waitTicks("grind 40 ticks then fail", 40);
         forceInterrupt("cutting_failed_preserve_gems");
@@ -503,7 +510,7 @@ public final class ShowcaseAgent {
         placeHost(16, "apotheosis:augmenting_table");
         moveView(16, 0.5, 0.0, 1.55, 0.5, 0.75, 0.5, "angle_A_augment");
         doUse(16, StationRecord.Role.TARGET, 0, false, ShowcaseAgent::epicSword, "stage_epic_sword");
-        doUse(16, StationRecord.Role.ENHANCEMENT, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_ENHANCEMENT.get(), 12), "stage_enhancements");
+        doUse(16, StationRecord.Role.ENHANCEMENT, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_ENHANCEMENT.value(), 12), "stage_enhancements");
 
         // Low-side & overhead check of 12/16 surface, native star-cube suppression, affix stones & mode seals
         moveView(16, -1.10, 0.0, 0.80, 0.5, 0.78, 0.5, "angle_B_augment_side");
@@ -607,7 +614,7 @@ public final class ShowcaseAgent {
         waitTicks("cleared failed setting", 10);
 
         // 3. Sigil of Socketing (ADD SOCKETS)
-        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Adventure.Items.SIGIL_OF_SOCKETING.get()), "stage_sigil_add");
+        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Apoth.Items.SIGIL_OF_SOCKETING.value()), "stage_sigil_add");
         doUse(20, StationRecord.Role.BASE, 0, false, ShowcaseAgent::oneSocketSword, "stage_add_sword");
         setCameraMode(ClientConfig.CameraMode.SHOULDER);
         runStationWork(20, false, false, "smithing_add_sockets");
@@ -618,7 +625,7 @@ public final class ShowcaseAgent {
         waitTicks("post add sockets", 10);
 
         // 4. Sigil of Withdrawal (WITHDRAW — reversed outward Tool.PULLER!)
-        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Adventure.Items.SIGIL_OF_WITHDRAWAL.get()), "stage_sigil_withdraw");
+        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Apoth.Items.SIGIL_OF_WITHDRAWAL.value()), "stage_sigil_withdraw");
         doUse(20, StationRecord.Role.BASE, 0, false, ShowcaseAgent::socketedSword, "stage_withdraw_sword");
         setCameraMode(ClientConfig.CameraMode.WORLD);
         moveView(20, 0.5, 0.35, 1.45, 0.5, 1.0, 0.5, "angle_A_withdraw_world");
@@ -629,7 +636,7 @@ public final class ShowcaseAgent {
         waitTicks("post withdraw", 10);
 
         // 5. Sigil of Unnaming (UNNAME — blank Tool.STAMP!)
-        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Adventure.Items.SIGIL_OF_UNNAMING.get()), "stage_sigil_unname");
+        doUse(20, StationRecord.Role.ADDITION, 0, false, mc -> new ItemStack(Apoth.Items.SIGIL_OF_UNNAMING.value()), "stage_sigil_unname");
         doUse(20, StationRecord.Role.BASE, 0, false, ShowcaseAgent::epicSword, "stage_unname_sword");
         setCameraMode(ClientConfig.CameraMode.SHOULDER);
         runStationWork(20, false, false, "smithing_unname");
@@ -649,7 +656,7 @@ public final class ShowcaseAgent {
                 new GameRules(), WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20261220L, false, false),
                 access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT)
-                        .value().createWorldDimensions());
+                        .value().createWorldDimensions(), mc.screen);
     }
 
     private static void buildWorkshop(Minecraft mc) {
@@ -661,7 +668,7 @@ public final class ShowcaseAgent {
             level.getGameRules().getRule(GameRules.RULE_WEATHER_CYCLE).set(false, server);
             ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
             sp.setGameMode(GameType.SURVIVAL);
-            sp.setExperienceLevels(80);
+            sp.setExperienceLevels(300);
             basePos = sp.blockPosition();
             // Deepslate tile floor + stonebrick backdrop wall + warm lanterns so both day & night lighting shine.
             for (int x = -4; x <= 25; x++) {
@@ -742,11 +749,11 @@ public final class ShowcaseAgent {
     private static void placeHost(int offsetX, String blockId) {
         act("place " + blockId, 20, mc -> {
             BlockPos pos = basePos.offset(offsetX, 0, -2);
-            Block blk = ForgeRegistries.BLOCKS.getValue(ResourceLocation.tryParse(blockId));
+            Block blk = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.tryParse(blockId)).orElse(null);
             mc.getSingleplayerServer().execute(() -> {
                 ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
                 sp.serverLevel().setBlockAndUpdate(pos, blk != null ? blk.defaultBlockState() : Blocks.SMITHING_TABLE.defaultBlockState());
-                sp.setExperienceLevels(80);
+                sp.setExperienceLevels(300);
             });
         });
         waitTicks("host settled", 4);
@@ -967,26 +974,30 @@ public final class ShowcaseAgent {
     }
 
     // Item builders
-    private static dev.shadowsoffire.apotheosis.adventure.loot.LootRarity rarity(String id) {
-        return RarityRegistry.INSTANCE.getValue(ResourceLocation.tryParse("apotheosis:" + id));
+    private static LootRarity rarity(String id) {
+        return RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", id));
+    }
+
+    private static Item rarityMat(String id) {
+        return rarity(id).getMaterial();
     }
 
     private static ItemStack commonGem(Minecraft mc) {
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                 .findFirst().orElseThrow();
-        return GemRegistry.createGemStack(gem, rarity("common"));
+        return GemRegistry.createGemStack(gem, Purity.CRACKED);
     }
 
     private static ItemStack uncommonGem(Minecraft mc) {
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() <= 1 && g.getMaxRarity().ordinal() >= 2)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CHIPPED.ordinal())
                 .findFirst().orElseThrow();
-        return GemRegistry.createGemStack(gem, rarity("uncommon"));
+        return GemRegistry.createGemStack(gem, Purity.CHIPPED);
     }
 
     private static ItemStack epicSword(Minecraft mc) {
-        return LootController.createLootItem(new ItemStack(Items.DIAMOND_SWORD), rarity("epic"), RandomSource.create(77));
+        return LootController.createLootItem(new ItemStack(Items.DIAMOND_SWORD), rarity("epic"), GenContext.dummy(RandomSource.create(77)));
     }
 
     private static ItemStack oneSocketSword(Minecraft mc) {
@@ -998,9 +1009,11 @@ public final class ShowcaseAgent {
     private static ItemStack swordCompatibleGem(Minecraft mc) {
         ItemStack s = oneSocketSword(mc);
         RandomSource rand = RandomSource.create(42);
+        GenContext ctx = GenContext.standalone(rand, WorldTier.PINNACLE, 0F,
+                mc.getSingleplayerServer().overworld(), basePos);
         for (int i = 0; i < 200; i++) {
-            ItemStack cand = GemRegistry.createRandomGemStack(rand, mc.getSingleplayerServer().overworld(), 0F);
-            if (GemInstance.socketed(s, cand).isValid()) return cand;
+            ItemStack cand = GemRegistry.createRandomGemStack(ctx);
+            if (GemInstance.socketed(s, cand, 0).isValid()) return cand;
         }
         return ItemStack.EMPTY;
     }
@@ -1008,17 +1021,17 @@ public final class ShowcaseAgent {
     private static ItemStack socketedSword(Minecraft mc) {
         ItemStack s = oneSocketSword(mc);
         ItemStack gem = swordCompatibleGem(mc);
-        GemInstance inst = GemInstance.socketed(s, gem);
-        SocketHelper.setGems(s, new dev.shadowsoffire.apotheosis.adventure.socket.SocketedGems(java.util.List.of(inst)));
+        GemInstance inst = GemInstance.socketed(s, gem, 0);
+        SocketHelper.setGems(s, new SocketedGems(java.util.List.of(inst)));
         return s;
     }
 
     private static ItemStack socketedAffixedSword(Minecraft mc) {
-        ItemStack s = LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), RandomSource.create(99));
+        ItemStack s = LootController.createLootItem(new ItemStack(Items.IRON_SWORD), rarity("rare"), GenContext.dummy(RandomSource.create(99)));
         SocketHelper.setSockets(s, 1);
         ItemStack gem = swordCompatibleGem(mc);
-        GemInstance inst = GemInstance.socketed(s, gem);
-        SocketHelper.setGems(s, new dev.shadowsoffire.apotheosis.adventure.socket.SocketedGems(java.util.List.of(inst)));
+        GemInstance inst = GemInstance.socketed(s, gem, 0);
+        SocketHelper.setGems(s, new SocketedGems(java.util.List.of(inst)));
         return s;
     }
 

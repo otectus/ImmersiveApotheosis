@@ -2,7 +2,7 @@ package com.otectus.immersiveapotheosis.bridge.runicskills;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import net.minecraft.world.entity.player.Player;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import javax.annotation.Nullable;
 import java.lang.invoke.MethodHandle;

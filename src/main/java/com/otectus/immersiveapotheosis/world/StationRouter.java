@@ -25,11 +25,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.Event;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -45,7 +45,7 @@ import java.util.function.BiFunction;
  * Unified hands-on world interaction router (§2.4).
  * Observes {@code RightClickBlock} at {@code LOWEST} on both sides and {@code LeftClickBlock} on server side.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class StationRouter {
 
     /** Optional hook provided by Phase 4A SmithingRoute to decide smithing table opt-in items. */
@@ -70,7 +70,7 @@ public final class StationRouter {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onRightClickBlock(PlayerInteractEvent.RightClickBlock event) {
-        if (event.isCanceled() || event.getUseBlock() == Event.Result.DENY) return;
+        if (event.isCanceled() || event.getUseBlock() == TriState.FALSE) return;
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
         BlockState state = level.getBlockState(pos);
@@ -78,7 +78,7 @@ public final class StationRouter {
         if (kind == null) return;
 
         // Check whether hands-on routing applies (also handle occupied recovery when toggled off).
-        boolean handsOn = StationRules.handsOnActive(kind);
+        boolean handsOn = StationRules.handsOnActive(level, kind);
         if (!handsOn) {
             if (!level.isClientSide && level instanceof ServerLevel sl) {
                 Optional<StationHost> existing = StationHosts.resolveExisting(sl, pos);
@@ -167,13 +167,14 @@ public final class StationRouter {
         return cc != null && cc.apply(pos, level) != null;
     }
 
-    /** Read-only mirror for client integrations that run outside the Forge event. Never sends a packet. */
+    /** Read-only mirror for client integrations that run outside the NeoForge event. Never sends a packet. */
     public static boolean claimsClientSmithing(Player player, InteractionHand hand, BlockHitResult hit) {
+        if (player == null || hit == null || player.isSpectator()) return false;
         Level level = player.level();
         BlockPos pos = hit.getBlockPos();
         if (!level.isClientSide || StationHosts.kindOf(level.getBlockState(pos)) != StationKind.SOCKETING) return false;
         if (hand != InteractionHand.MAIN_HAND) return isOccupiedQuick(level, pos);
-        if (!StationRules.handsOnActive(StationKind.SOCKETING) && !isOccupiedQuick(level, pos)) return false;
+        if (!StationRules.handsOnActive(level, StationKind.SOCKETING) && !isOccupiedQuick(level, pos)) return false;
         return shouldInterceptSmithing(level, pos, hit, player.getMainHandItem(), player.isShiftKeyDown(), player.getEyePosition());
     }
 
@@ -488,7 +489,7 @@ public final class StationRouter {
                 level.playSound(null, pos, isGem ? SoundEvents.AMETHYST_BLOCK_PLACE : SoundEvents.BOOK_PAGE_TURN,
                         SoundSource.BLOCKS, 0.65F, isGem ? 1.15F : 1.05F);
             }
-            case TARGET, BASE, BATCH -> level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_IRON, SoundSource.BLOCKS, 0.65F, 0.98F + level.random.nextFloat() * 0.10F);
+            case TARGET, BASE, BATCH -> level.playSound(null, pos, SoundEvents.ARMOR_EQUIP_IRON.value(), SoundSource.BLOCKS, 0.65F, 0.98F + level.random.nextFloat() * 0.10F);
             default -> level.playSound(null, pos, SoundEvents.ITEM_FRAME_ADD_ITEM, SoundSource.BLOCKS, 0.70F, 1.0F);
         }
     }

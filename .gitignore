@@ -12,4 +12,6 @@ logs/
 __pycache__/
 src/generated/resources/.cache/
 run-gametest/
+run-server/
+config/
 libs/*.jar

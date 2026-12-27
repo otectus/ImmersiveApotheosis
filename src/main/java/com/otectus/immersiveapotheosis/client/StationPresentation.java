@@ -44,13 +44,20 @@ public final class StationPresentation {
 
     static boolean augment(Op op) { return op == Op.UPGRADE || op == Op.REROLL; }
 
+    private static String shortTierPath(ResourceLocation id) {
+        String p = id.getPath();
+        return p.startsWith("purity/") ? p.substring("purity/".length()) : p;
+    }
+
     private static Component price(OwnerViewS2C v, Quote.Entry e) {
         return switch (v.op()) {
             case REFORGE -> text("forge", e.index() + 1, e.matCost(), e.sigilCost(), e.requiredLevel(), e.pointsCost());
-            case CUT -> e.rarity() == null ? text("custom") : text("cut", e.dustCost(), e.matCost(), e.rarity().getPath());
+            case CUT -> e.rarity() == null ? text("custom") : text("cut", e.dustCost(), e.matCost(), shortTierPath(e.rarity()));
             case SALVAGE -> text(StationCache.rules().shortSalvage() && e.maxYield() < ServerConfig.get(ServerConfig.SALVAGE_MIN_OUTPUTS)
                     ? "random" : "yield", e.index() + 1, e.alternatives(), e.minYield(), e.maxYield());
-            case UPGRADE, REROLL -> text("sigils", e.sigilCost());
+            case UPGRADE, REROLL -> e.requiredLevel() > 0
+                    ? text("sigils", e.sigilCost()).append(" · L" + e.requiredLevel())
+                    : text("sigils", e.sigilCost());
             case ADD -> text("add", e.maxYield(), e.sockets());
             case SOCKET -> text("socket", e.minYield(), e.alternatives(), e.sockets());
             case WITHDRAW -> text("withdraw", e.alternatives(), e.sockets());
@@ -124,15 +131,15 @@ public final class StationPresentation {
     private static void cuttingStock(StationViewS2C live, List<Component> rows, Quote.Entry quote) {
         if (quote != null && quote.rarity() == null) return;
         for (var gem : live.views()) {
-            if (gem.role()!=Role.GEM || gem.rarity()==null) continue;
-            var rarity = dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry.INSTANCE.getValue(gem.rarity());
-            if (rarity == null || rarity.next()==null || rarity.next()==rarity) return;
+            if (gem.role() != Role.GEM || gem.rarity() == null) continue;
+            var purity = StationCache.parsePurity(gem.rarity());
+            if (purity == null || purity == dev.shadowsoffire.apotheosis.socket.gem.Purity.PERFECT) return;
             var stock = text("materials");
-            if (rarity.prev()!=null && rarity.prev()!=rarity) stock.append(text("lower"));
-            int dust=0, material=0;
+            if (purity.ordinal() > 0) stock.append(text("lower"));
+            int dust = 0, material = 0;
             for (var r : live.views()) {
-                if (r.role()==Role.DUST) dust=r.count();
-                if (r.role()==Role.MATERIAL) material=r.count();
+                if (r.role() == Role.DUST) dust = r.count();
+                if (r.role() == Role.MATERIAL) material = r.count();
             }
             rows.add(stock.append(" · ").append(text("held", dust, material)));
             return;
@@ -232,11 +239,12 @@ public final class StationPresentation {
         for (var item : v.views()) {
             if (item.role() == Role.TRAY) {
                 if (count++ > 0) out.append(" · ");
-                var type = net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(item.item());
+                var type = net.minecraft.core.registries.BuiltInRegistries.ITEM.containsKey(item.item())
+                        ? net.minecraft.core.registries.BuiltInRegistries.ITEM.get(item.item()) : null;
                 out.append(item.count() + "× ");
-                if (item.gem()!=null) {
-                    out.append(Component.translatableWithFallback("gem."+item.gem(),item.gem().getPath().replace('_',' ')));
-                    if (item.rarity()!=null) out.append(" ("+item.rarity().getPath()+")");
+                if (item.gem() != null) {
+                    out.append(Component.translatableWithFallback("gem." + item.gem(), item.gem().getPath().replace('_', ' ')));
+                    if (item.rarity() != null) out.append(" (" + shortTierPath(item.rarity()) + ")");
                 } else out.append(type == null ? Component.literal(item.item().getPath()) : type.getDescription());
             }
             overflow |= item.role() == Role.OVERFLOW;

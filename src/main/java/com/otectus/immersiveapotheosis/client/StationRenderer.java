@@ -20,11 +20,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.EntityRenderersEvent;
-import net.minecraftforge.client.event.RenderLevelStageEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 import javax.annotation.Nullable;
 import java.util.HashSet;
@@ -49,11 +49,11 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
         if (level == null) return;
         BlockPos pos = be.getBlockPos();
         StationKind kind = StationHosts.kindOf(be.getBlockState());
-        if (kind == null || !StationCache.rules().isEnabled(kind)) return;
+        StationViewS2C view = StationCache.getPublicView(level, pos);
+        if (kind == null || (!StationCache.rules().isStationActive(kind) && view == null)) return;
 
         RENDERED_BY_BER.add(pos.immutable());
 
-        StationViewS2C view = StationCache.getPublicView(level, pos);
         OwnerViewS2C ownerView = StationCache.ownerViewFor(level.dimension().location(), pos);
         byte facing = resolveClientFacing(level, pos, kind, view);
         StationRay.PickResult aimed = computeAimed(level, pos, kind, facing, view, ownerView);
@@ -63,7 +63,7 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
         StationScene.renderHost(level, pos, kind, facing, view, ownerView, aimed, pose, buffers, light, partialTick);
     }
 
-    @Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+    @EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
     public static final class ModBusRegistration {
         @SubscribeEvent
         public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
@@ -71,7 +71,7 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
         }
     }
 
-    @Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
+    @EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
     public static final class LevelStageHandler {
         @SubscribeEvent
         public static void onRenderLevelStage(RenderLevelStageEvent event) {
@@ -83,6 +83,7 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
                 return;
             }
 
+            float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
             Vec3 camPos = event.getCamera().getPosition();
             PoseStack pose = event.getPoseStack();
             MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
@@ -103,7 +104,7 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
                 pose.pushPose();
                 pose.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
                 StationScene.renderHost(level, pos, kind, view.facing(), view, ov, aimed,
-                        pose, buffers, StationScene.lightAt(level, pos), event.getPartialTick());
+                        pose, buffers, StationScene.lightAt(level, pos), partialTick);
                 pose.popPose();
             }
 
@@ -112,14 +113,14 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
                 BlockPos pos = bhr.getBlockPos();
                 if (!drawn.contains(pos)) {
                     StationKind kind = StationHosts.kindOf(level.getBlockState(pos));
-                    if (kind != null && StationCache.rules().isEnabled(kind)) {
+                    if (kind != null && StationCache.rules().isStationActive(kind)) {
                         byte facing = resolveClientFacing(level, pos, kind, null);
                         StationRay.PickResult aimed = computeAimed(level, pos, kind, facing, null, null);
                         if (aimed != null) {
                             pose.pushPose();
                             pose.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
                             StationScene.renderHost(level, pos, kind, facing, null, null, aimed,
-                                    pose, buffers, StationScene.lightAt(level, pos), event.getPartialTick());
+                                    pose, buffers, StationScene.lightAt(level, pos), partialTick);
                             pose.popPose();
                         }
                     }

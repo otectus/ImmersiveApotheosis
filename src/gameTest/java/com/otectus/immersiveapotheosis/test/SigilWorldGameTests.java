@@ -8,8 +8,9 @@ import com.otectus.immersiveapotheosis.station.StationReason;
 import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -19,9 +20,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
@@ -59,10 +60,10 @@ public final class SigilWorldGameTests {
         ItemStack addition;
         if (op == StationRecord.Op.WITHDRAW) {
             h.assertTrue(TestSupport.socketAGem(h, base), "Embedded gem");
-            addition = new ItemStack(Adventure.Items.SIGIL_OF_WITHDRAWAL.get());
+            addition = new ItemStack(Apoth.Items.SIGIL_OF_WITHDRAWAL.value());
         } else if (op == StationRecord.Op.UNNAME) {
             base = TestSupport.reforge(base, TestSupport.rarity("rare"), RandomSource.create(12));
-            addition = new ItemStack(Adventure.Items.SIGIL_OF_UNNAMING.get());
+            addition = new ItemStack(Apoth.Items.SIGIL_OF_UNNAMING.value());
         } else {
             SocketHelper.setSockets(base, 3);
             addition = new ItemStack(Items.ECHO_SHARD);
@@ -135,7 +136,7 @@ public final class SigilWorldGameTests {
         ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
         h.assertTrue(TestSupport.socketAGem(h, sword), "Socketed 1 gem");
 
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Adventure.Items.SIGIL_OF_WITHDRAWAL.get()), false) == StationReason.OK,
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Apoth.Items.SIGIL_OF_WITHDRAWAL.value()), false) == StationReason.OK,
                 "Sigil of Withdrawal staged");
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.BASE, 0, sword, false) == StationReason.OK,
                 "Socketed sword staged");
@@ -159,11 +160,11 @@ public final class SigilWorldGameTests {
 
                 int invGems = 0;
                 for (ItemStack s : p.getInventory().items) {
-                    if (s.is(Adventure.Items.GEM.get())) invGems += s.getCount();
+                    if (s.is(Apoth.Items.GEM.value())) invGems += s.getCount();
                 }
                 List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class,
                         new AABB(p.blockPosition()).inflate(3.0),
-                        e -> e.getItem().is(Adventure.Items.GEM.get()));
+                        e -> e.getItem().is(Apoth.Items.GEM.value()));
                 int totalDroppedGems = drops.stream().mapToInt(e -> e.getItem().getCount()).sum();
                 h.assertTrue(invGems == 0 && totalDroppedGems == 1,
                         "Exactly 1 withdrawn gem dropped at full-inventory player (inv=" + invGems + ", drops=" + totalDroppedGems + ")");
@@ -180,10 +181,10 @@ public final class SigilWorldGameTests {
         h.setBlock(local, Blocks.SMITHING_TABLE);
 
         ItemStack sword = TestSupport.reforge(new ItemStack(Items.DIAMOND_SWORD), TestSupport.rarity("rare"), RandomSource.create(12));
-        int affixCountBefore = dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper.getAffixes(sword).size();
+        int affixCountBefore = AffixHelper.getAffixes(sword).size();
         h.assertTrue(affixCountBefore > 0, "Reforged sword has affixes and affix name");
 
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Adventure.Items.SIGIL_OF_UNNAMING.get()), false) == StationReason.OK,
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ADDITION, 0, new ItemStack(Apoth.Items.SIGIL_OF_UNNAMING.value()), false) == StationReason.OK,
                 "Sigil of Unnaming staged");
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.BASE, 0, sword, false) == StationReason.OK,
                 "Affixed sword staged");
@@ -196,7 +197,7 @@ public final class SigilWorldGameTests {
                 StationHost host = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
                 ItemStack out = host.readRecord().findRole(StationRecord.Role.TRAY, 0)
                         .map(StationRecord.RoleEntry::copyStack).orElse(ItemStack.EMPTY);
-                int affixCountAfter = dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper.getAffixes(out).size();
+                int affixCountAfter = AffixHelper.getAffixes(out).size();
                 h.assertTrue(affixCountAfter == affixCountBefore, "All affixes preserved after unnaming");
                 h.assertTrue(!com.otectus.immersiveapotheosis.station.SmithingRoute.hasNonBlankAffixName(out),
                         "Affix name blanked cleanly");

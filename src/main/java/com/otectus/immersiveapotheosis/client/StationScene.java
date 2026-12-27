@@ -20,8 +20,9 @@ import com.otectus.immersiveapotheosis.world.StationLayout;
 import com.otectus.immersiveapotheosis.world.StationRay;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationZone;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
 import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -43,6 +44,7 @@ import javax.annotation.Nullable;
 import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Shared diegetic 3D in-world station scene renderer (§2.4 & §6.2).
@@ -61,6 +63,45 @@ public final class StationScene {
     }
 
     private static final Map<StationKind, FamilyWorkRenderer> FAMILY_RENDERERS = new EnumMap<>(StationKind.class);
+
+    private static final class ObserverHammerState {
+        int lastStage = -1;
+        int lastPressed;
+        int lastX = 2048;
+        int lastY = 2048;
+        long lastStrikeMs;
+        int strikeX = 2048;
+        int strikeY = 2048;
+    }
+
+    private static final Map<StationCache.Key, ObserverHammerState> OBSERVER_HAMMERS = new ConcurrentHashMap<>();
+
+    public static void clearObserverState() {
+        OBSERVER_HAMMERS.clear();
+    }
+
+    /**
+     * Outer corner rest positions (u, v, scale) for secondary consumables during WORKING so they never
+     * intrude on the active circular work ring, anchors, rune nodes, or facet gauges.
+     */
+    @Nullable
+    public static double[] workingConsumableSlot(StationKind kind, StationRecord.Role role) {
+        return switch (kind) {
+            case SIMPLE_REFORGING, REFORGING -> switch (role) {
+                case MATERIAL -> new double[]{2.0, 2.0, 0.21};
+                case REBIRTH -> new double[]{14.0, 2.0, 0.21};
+                default -> null;
+            };
+            case GEM_CUTTING -> switch (role) {
+                case TWIN -> new double[]{14.0, 2.0, 0.21};
+                case DUST -> new double[]{2.0, 14.0, 0.21};
+                case MATERIAL -> new double[]{14.0, 14.0, 0.21};
+                default -> null;
+            };
+            case AUGMENTING -> role == StationRecord.Role.ENHANCEMENT ? new double[]{2.0, 2.0, 0.21} : null;
+            default -> null;
+        };
+    }
 
     public static void registerFamilyRenderer(StationKind kind, FamilyWorkRenderer renderer) {
         FAMILY_RENDERERS.put(kind, renderer);
@@ -121,6 +162,11 @@ public final class StationScene {
                             && ownerView.markIndex() == z.index();
                     boolean hasItem = hasItemInRole(view, z.role(), z.index());
                     if (phase == StationRecord.Phase.EMPTY && !isHighlighted && !(isAimed && StationHud.hasNotice(pos))) continue;
+                    if (kind == StationKind.GEM_CUTTING && z.role() == StationRecord.Role.WHEEL && phase != StationRecord.Phase.WORKING) {
+                        drawLocalRing(pose, lines, facing, z.centerU(), z.centerV(), dY + 0.03, 1.85,
+                                0.92F, 0.78F, 0.42F, 0.38F);
+                        continue;
+                    }
 
                     if (z.verticalFrontRim()) {
                         if (isAimed || isHighlighted) {
@@ -192,8 +238,7 @@ public final class StationScene {
 
                     double u = zone.centerU();
                     double v = zone.centerV();
-                    boolean isCenteredWorkpiece = working && isPrimaryWorkpiece(kind, vr.role());
-                    double y = dY + (kind == StationKind.GEM_CUTTING && !isCenteredWorkpiece ? 0.76 : 0.36);
+                    double y = dY + 0.36;
                     float extraYaw = 0.0F;
                     float scale = (float) Math.max(0.20, Math.min(0.44, Math.min(zone.widthU(), zone.depthV()) * 0.78 / 16.0));
 
@@ -202,15 +247,22 @@ public final class StationScene {
                         v = 8.0;
                         scale = 0.34F;
                         if (kind == StationKind.SOCKETING || kind == StationKind.SALVAGING) {
-                            u = 3.1;
-                            v = 3.1;
-                            scale = 0.26F;
+                            u = 2.2;
+                            v = 2.2;
+                            scale = 0.23F;
                             extraYaw = -20;
                         }
                         if (kind == StationKind.GEM_CUTTING && ownerWork != null
                                 && ownerWork.sim.legacyState() instanceof CuttingState cs) {
                             extraYaw = (float) cs.gemRotation();
                             scale = 0.34F;
+                        }
+                    } else if (working) {
+                        double[] parked = workingConsumableSlot(kind, vr.role());
+                        if (parked != null) {
+                            u = parked[0];
+                            v = parked[1];
+                            scale = (float) parked[2];
                         }
                     } else if (vr.role() == StationRecord.Role.TRAY && kind == StationKind.SALVAGING) {
                         // Crisp 3x2 inset trough layout (u=3.6, 8.0, 12.4; v=5.0, 9.0) — zero overhang off block edge!
@@ -271,9 +323,37 @@ public final class StationScene {
                 int mask = ownerWork != null ? ownerWork.lastActions : view.pressed();
                 StationRecord.Op op = ownerWork != null ? ownerWork.start.op() : observerOperation(view);
                 WorkStage activeStage = resolveWorkStage(ownerWork, view.stageWire());
-                StationArt.Tool tool = StationArt.toolFor(kind, op, activeStage, mask);
-                StationArt.ToolAnimContext animCtx = buildAnimContext(continuousTicks, ownerWork);
-                StationArt.renderTool(tool, kind, facing, tx, ty, mask != 0, animCtx, pose, buffers, packedLight);
+                StationArt.ToolAnimContext animCtx = ownerWork != null
+                        ? buildAnimContext(continuousTicks, ownerWork)
+                        : buildObserverAnimContext(continuousTicks, view);
+
+                boolean hammerStation = kind == StationKind.SIMPLE_REFORGING || kind == StationKind.REFORGING;
+                boolean primaryPressed = (mask & 1) != 0;
+                StationArt.HammerPose hammerPose = hammerStation
+                        ? StationArt.hammerPose(primaryPressed, animCtx.charge(), animCtx.strikeCharge(),
+                                animCtx.msSinceStrike(), reducedMotion)
+                        : null;
+                boolean hammerSlamming = hammerPose != null && hammerPose.slamming();
+                StationArt.Tool tool = hammerSlamming
+                        ? StationArt.Tool.HAMMER
+                        : StationArt.toolFor(kind, op, activeStage, mask);
+
+                int renderX = tx;
+                int renderY = ty;
+                if (hammerSlamming) {
+                    int sx = ownerWork != null ? ownerWork.lastStrikeWorkX : observerStrikeX(view);
+                    int sy = ownerWork != null ? ownerWork.lastStrikeWorkY : observerStrikeY(view);
+                    if (hammerPose.impactLocked()) {
+                        renderX = sx;
+                        renderY = sy;
+                    } else {
+                        double blend = Mth.clamp((animCtx.msSinceStrike() - StationArt.HAMMER_IMPACT_HOLD_MS)
+                                / (double) (StationArt.HAMMER_SLAM_MS - StationArt.HAMMER_IMPACT_HOLD_MS), 0.0, 1.0);
+                        renderX = (int) Math.round(sx + (tx - sx) * blend);
+                        renderY = (int) Math.round(sy + (ty - sy) * blend);
+                    }
+                }
+                StationArt.renderTool(tool, kind, facing, renderX, renderY, mask != 0, animCtx, pose, buffers, packedLight);
 
                 // Crisp subtle ground contact reticle on work plane (replaces old vertical debug wireframe sticks!)
                 VertexConsumer lines = buffers.getBuffer(RenderType.lines());
@@ -424,10 +504,45 @@ public final class StationScene {
         }
         long nowMs = Util.getMillis();
         return new StationArt.ToolAnimContext(
-                ticks, charge, heat, bend,
+                ticks, charge, ownerWork.lastStrikeCharge, heat, bend,
                 ownerWork.lastStrikeMs > 0L ? Math.max(0L, nowMs - ownerWork.lastStrikeMs) : 9999L,
                 ownerWork.lastBeatHitMs > 0L ? Math.max(0L, nowMs - ownerWork.lastBeatHitMs) : 9999L
         );
+    }
+
+    private static StationArt.ToolAnimContext buildObserverAnimContext(float ticks, StationViewS2C view) {
+        if (view.kind() != StationKind.SIMPLE_REFORGING && view.kind() != StationKind.REFORGING) {
+            return StationArt.ToolAnimContext.idle(ticks);
+        }
+        StationCache.Key key = new StationCache.Key(view.host().dimension(), view.host().pos());
+        ObserverHammerState st = OBSERVER_HAMMERS.computeIfAbsent(key, k -> new ObserverHammerState());
+        int strikeOrdinal = WorkStage.STRIKE_ANCHORS.ordinal();
+        long nowMs = Util.getMillis();
+        boolean releasedStrike = st.lastStage == strikeOrdinal
+                && ((st.lastPressed & 1) != 0 && (view.pressed() & 1) == 0
+                || view.stageWire() != strikeOrdinal);
+        if (releasedStrike) {
+            st.lastStrikeMs = nowMs;
+            st.strikeX = st.lastX;
+            st.strikeY = st.lastY;
+        }
+        st.lastStage = view.stageWire();
+        st.lastPressed = view.pressed();
+        st.lastX = view.toolX();
+        st.lastY = view.toolY();
+        long since = st.lastStrikeMs > 0L ? Math.max(0L, nowMs - st.lastStrikeMs) : 9999L;
+        float obsCharge = view.stageWire() == strikeOrdinal && (view.pressed() & 1) != 0 ? 0.72F : 0.0F;
+        return new StationArt.ToolAnimContext(ticks, obsCharge, 0.75F, 0F, 0F, since, 9999L);
+    }
+
+    private static int observerStrikeX(StationViewS2C view) {
+        ObserverHammerState st = OBSERVER_HAMMERS.get(new StationCache.Key(view.host().dimension(), view.host().pos()));
+        return st != null ? st.strikeX : view.toolX();
+    }
+
+    private static int observerStrikeY(StationViewS2C view) {
+        ObserverHammerState st = OBSERVER_HAMMERS.get(new StationCache.Key(view.host().dimension(), view.host().pos()));
+        return st != null ? st.strikeY : view.toolY();
     }
 
     @Nullable
@@ -500,9 +615,14 @@ public final class StationScene {
         }
         if (rarityId != null) {
             try {
+                Purity p = StationCache.parsePurity(rarityId);
+                if (p != null) {
+                    int rgb = p.getColor().getValue();
+                    return new float[]{((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F};
+                }
                 LootRarity r = RarityRegistry.INSTANCE.getValue(rarityId);
                 if (r != null) {
-                    int rgb = r.getColor().getValue();
+                    int rgb = r.color().getValue();
                     return new float[]{((rgb >> 16) & 0xFF) / 255.0F, ((rgb >> 8) & 0xFF) / 255.0F, (rgb & 0xFF) / 255.0F};
                 }
             } catch (Throwable ignored) {}
@@ -620,8 +740,8 @@ public final class StationScene {
         float len = (float) Math.sqrt(dx * dx + dy * dy + dz * dz);
         if (len < 1e-5F) return;
         dx /= len; dy /= len; dz /= len;
-        vc.vertex(mat, (float) x0, (float) y0, (float) z0).color(r, g, b, a).normal(dx, dy, dz).endVertex();
-        vc.vertex(mat, (float) x1, (float) y1, (float) z1).color(r, g, b, a).normal(dx, dy, dz).endVertex();
+        vc.addVertex(mat, (float) x0, (float) y0, (float) z0).setColor(r, g, b, a).setNormal(dx, dy, dz);
+        vc.addVertex(mat, (float) x1, (float) y1, (float) z1).setColor(r, g, b, a).setNormal(dx, dy, dz);
     }
 
     private static float[] colorForZone(StationKind kind, StationZone z, StationRecord.Phase phase,

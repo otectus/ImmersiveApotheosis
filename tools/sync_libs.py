@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""Copies the jars the build compiles against into libs/ (read-only on every source).
+"""Copies the NeoForge 1.21.1 sister-mod jars into neoforge-1.21.1/libs/ (read-only on every source).
 
-Sister mods come from their sibling repositories' build/libs (run their `build` first); ApothicCurios comes from the
-Ultima CurseForge instance. Names follow gradle.properties: libs/<name>-<version>.jar.
+Sister mods come from their sibling repositories' neoforge-1.21.1/build/libs directories.
+Names follow gradle.properties.
 
   python3 tools/sync_libs.py            # copy what is missing or older
   python3 tools/sync_libs.py --check    # report only; exit 1 if anything is missing or stale
@@ -14,8 +14,7 @@ import shutil
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-PROJECTS = ROOT.parent
-ULTIMA_MODS = pathlib.Path('/home/otectus/Documents/curseforge/minecraft/Instances/Ultima/mods')
+PROJECTS = ROOT.parent.parent
 
 
 def sha256(path):
@@ -36,23 +35,24 @@ def properties():
 
 
 def sources(props, overrides):
-    for sister, repo in [('smithing', 'ImmersiveSmithing'), ('tanning', 'ImmersiveTanning'),
-                         ('jewelry', 'ImmersiveJewelry'), ('enchanting', 'ImmersiveEnchanting')]:
-        version = props[f'immersive_{sister}_version']
-        name = f'immersive-{sister}-{version}.jar'
-        src = pathlib.Path(overrides[sister]) if sister in overrides else PROJECTS / repo / 'build/libs' / name
+    mc = props['minecraft_version']
+    sisters = [
+        ('smithing', 'ImmersiveSmithing', f"immersive-smithing-neoforge-{mc}-{props['immersive_smithing_version']}.jar"),
+        ('tanning', 'ImmersiveTanning', f"immersive-tanning-neoforge-{mc}-{props['immersive_tanning_version']}.jar"),
+        ('jewelry', 'ImmersiveJewelry', f"immersive-jewelry-neoforge-{mc}-{props['immersive_jewelry_version']}.jar"),
+        ('enchanting', 'ImmersiveEnchanting', f"immersive-enchantment-neoforge-{mc}-{props['immersive_enchantment_version']}.jar"),
+        ('runic_skills', 'RunicSkills', f"runicskills-{props['runic_skills_version']}-neoforge-{mc}.jar"),
+    ]
+    for key, repo, name in sisters:
+        src = pathlib.Path(overrides[key]) if key in overrides else PROJECTS / repo / 'neoforge-1.21.1/build/libs' / name
         yield src, name
-    version = props['apothic_curios_version']
-    name = f'apothic-curios-{version}.jar'
-    src = pathlib.Path(overrides['apothic_curios']) if 'apothic_curios' in overrides else ULTIMA_MODS / f'ApothicCurios-1.20.1-{version}.jar'
-    yield src, name
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--check', action='store_true')
     parser.add_argument('--override', action='append', default=[],
-                        help='key=PATH override for smithing, tanning, jewelry, enchanting, apothic_curios')
+                        help='key=PATH override for smithing, tanning, jewelry, enchanting, runic_skills')
     args = parser.parse_args()
     overrides = {}
     for item in args.override:

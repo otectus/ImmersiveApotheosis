@@ -1,46 +1,49 @@
 {
-  "conditions": [
+  "neoforge:conditions": [
     {
-      "type": "forge:mod_loaded",
+      "type": "neoforge:mod_loaded",
       "modid": "irons_spellbooks"
     }
   ],
   "type": "apotheosis:attribute",
   "attribute": "irons_spellbooks:max_mana",
-  "operation": "ADDITION",
-  "values": {
-    "common": {
-      "min": 25,
-      "steps": 5,
-      "step": 5
-    },
-    "uncommon": {
-      "min": 35,
-      "steps": 5,
-      "step": 5
-    },
-    "rare": {
-      "min": 50,
-      "steps": 5,
-      "step": 5
-    },
-    "epic": {
-      "min": 60,
-      "steps": 6,
-      "step": 5
-    },
-    "mythic": {
-      "min": 75,
-      "steps": 8,
-      "step": 5
-    },
-    "ancient": {
-      "min": 100,
-      "steps": 10,
-      "step": 5
+  "categories": [
+    "immersive_apotheosis:circlet"
+  ],
+  "definition": {
+    "affix_type": "stat",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
     }
   },
-  "types": [
-    "immersive_apotheosis:circlet"
-  ]
+  "operation": "add_value",
+  "values": {
+    "apotheosis:common": {
+      "min": 25,
+      "max": 50,
+      "step": 5
+    },
+    "apotheosis:uncommon": {
+      "min": 35,
+      "max": 60,
+      "step": 5
+    },
+    "apotheosis:rare": {
+      "min": 50,
+      "max": 75,
+      "step": 5
+    },
+    "apotheosis:epic": {
+      "min": 60,
+      "max": 90,
+      "step": 5
+    },
+    "apotheosis:mythic": {
+      "min": 75,
+      "max": 115,
+      "step": 5
+    }
+  }
 }

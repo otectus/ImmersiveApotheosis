@@ -22,15 +22,18 @@ import com.otectus.immersiveapotheosis.world.StationRay;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationRouter;
 import com.otectus.immersiveapotheosis.world.StationZone;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketedGems;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.loot.LootController;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketedGems;
+import dev.shadowsoffire.apotheosis.socket.gem.GemInstance;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.tiers.GenContext;
+import dev.shadowsoffire.apotheosis.tiers.WorldTier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -41,10 +44,8 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -174,29 +175,33 @@ final class TestSupport {
     }
 
     static Block block(String id) {
-        Block b = ForgeRegistries.BLOCKS.getValue(ResourceLocation.tryParse(id));
-        if (b == null) throw new IllegalStateException("Missing block: " + id);
-        return b;
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        return BuiltInRegistries.BLOCK.getOptional(key)
+                .orElseThrow(() -> new IllegalStateException("Missing block: " + id));
     }
 
     static Item item(String id) {
-        Item it = ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(id));
-        if (it == null) throw new IllegalStateException("Missing item: " + id);
-        return it;
+        ResourceLocation key = ResourceLocation.tryParse(id);
+        return BuiltInRegistries.ITEM.getOptional(key)
+                .orElseThrow(() -> new IllegalStateException("Missing item: " + id));
+    }
+
+    static Item material(String rarityId) {
+        return rarity(rarityId).getMaterial();
     }
 
     static LootRarity rarity(String id) {
-        LootRarity r = RarityRegistry.INSTANCE.getValue(ResourceLocation.tryParse("apotheosis:" + id));
+        LootRarity r = RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", id));
         if (r == null) throw new IllegalStateException("Missing rarity: " + id);
         return r;
     }
 
     static LootRarity common() {
-        return RarityRegistry.getMinRarity().get();
+        return rarity("common");
     }
 
     static ItemStack reforge(ItemStack stack, LootRarity rarity, RandomSource random) {
-        return LootController.createLootItem(stack.copy(), rarity, random);
+        return LootController.createLootItem(stack.copy(), rarity, GenContext.dummy(random));
     }
 
     /** Places or interacts with a physical station mark via {@link StationRouter#handleServerUse}. */
@@ -393,9 +398,10 @@ final class TestSupport {
     /** Sets one gem that the item accepts into a single socket, as the smithing table's socketing would. */
     static boolean socketAGem(GameTestHelper h, ItemStack stack) {
         RandomSource random = RandomSource.create(42);
+        GenContext ctx = GenContext.standalone(random, WorldTier.PINNACLE, 0F, h.getLevel(), h.absolutePos(TABLE));
         for (int attempt = 0; attempt < 200; attempt++) {
-            ItemStack gem = GemRegistry.createRandomGemStack(random, h.getLevel(), 0F);
-            GemInstance instance = GemInstance.socketed(stack, gem);
+            ItemStack gem = GemRegistry.createRandomGemStack(ctx);
+            GemInstance instance = GemInstance.socketed(stack, gem, 0);
             if (!instance.isValid()) continue;
             SocketHelper.setSockets(stack, Math.max(1, SocketHelper.getSockets(stack)));
             SocketHelper.setGems(stack, new SocketedGems(List.of(instance)));
@@ -406,9 +412,10 @@ final class TestSupport {
 
     static ItemStack findCompatibleGem(GameTestHelper h, ItemStack base) {
         RandomSource random = RandomSource.create(42);
+        GenContext ctx = GenContext.standalone(random, WorldTier.PINNACLE, 0F, h.getLevel(), h.absolutePos(TABLE));
         for (int attempt = 0; attempt < 250; attempt++) {
-            ItemStack gem = GemRegistry.createRandomGemStack(random, h.getLevel(), 0F);
-            if (GemInstance.socketed(base, gem).isValid()) return gem;
+            ItemStack gem = GemRegistry.createRandomGemStack(ctx);
+            if (GemInstance.socketed(base, gem, 0).isValid()) return gem;
         }
         return ItemStack.EMPTY;
     }

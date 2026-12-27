@@ -12,23 +12,30 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.ModelEvent;
-import net.minecraftforge.client.model.data.ModelData;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import org.joml.Matrix3f;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
+import net.neoforged.neoforge.client.model.BakedModelWrapper;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -37,7 +44,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Registers and renders the 11 baked hands-on station tool models, transparent etched surface inlays,
  * diegetic {@code marks.png} icons, and beveled front return handle (§6.2).
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
 public final class StationArt {
     public static final ResourceLocation SHEET_INLAY = ImmersiveApotheosis.id("textures/station/inlay.png");
     public static final ResourceLocation SHEET_MARKS = ImmersiveApotheosis.id("textures/station/marks.png");
@@ -63,18 +70,76 @@ public final class StationArt {
     public static final int MARK_LOCK = 14;
     public static final int MARK_OVERFLOW = 15;
 
+    public static final long HAMMER_DOWNSWING_MS = 85L;
+    public static final long HAMMER_IMPACT_HOLD_MS = 140L;
+    public static final long HAMMER_SLAM_MS = 260L;
+
+    /** Computed hammer height and swing angle for windup, downward slam, impact dwell, and rebound. */
+    public record HammerPose(double lift, float angleDeg, boolean slamming, boolean impactLocked) {}
+
     /** Live physical motion snapshot driving realistic tool animations without 5 Hz view-sequence stutter. */
     public record ToolAnimContext(
             float continuousTicks,
             float charge,
+            float strikeCharge,
             float heat,
             float bend,
             long msSinceStrike,
             long msSinceBeat
     ) {
-        public static ToolAnimContext idle(float ticks) {
-            return new ToolAnimContext(ticks, 0F, 0F, 0F, 9999L, 9999L);
+        public ToolAnimContext(float continuousTicks, float charge, float heat, float bend,
+                               long msSinceStrike, long msSinceBeat) {
+            this(continuousTicks, charge, 0.75F, heat, bend, msSinceStrike, msSinceBeat);
         }
+
+        public static ToolAnimContext idle(float ticks) {
+            return new ToolAnimContext(ticks, 0F, 0F, 0F, 0F, 9999L, 9999L);
+        }
+    }
+
+    /**
+     * Pure deterministic hammer motion curve:
+     * windup raises & cocks back ({@code 90 - 42 * charge}); on release, accelerates downward ({@code u^3})
+     * to flush impact ({@code lift = 0.22, angle = 97°}), holds firmly on the stud, then rebounds to hover.
+     */
+    public static HammerPose hammerPose(boolean pressed, float charge, float strikeCharge,
+                                        long msSinceStrike, boolean reducedMotion) {
+        boolean activeSlam = msSinceStrike >= 0L && msSinceStrike < HAMMER_SLAM_MS
+                && !(pressed && charge > 0.04F && msSinceStrike >= HAMMER_IMPACT_HOLD_MS);
+        if (reducedMotion) {
+            return new HammerPose(activeSlam ? 0.26 : 0.65, 90.0F, activeSlam,
+                    activeSlam && msSinceStrike <= HAMMER_IMPACT_HOLD_MS);
+        }
+        if (activeSlam) {
+            float c = Mth.clamp(strikeCharge, 0.35F, 1.0F);
+            double startLift = 0.85 + 2.4 * c;
+            float startAngle = 90.0F - 42.0F * c;
+            double impactLift = 0.22;
+            float impactAngle = 97.0F;
+            if (msSinceStrike <= HAMMER_DOWNSWING_MS) {
+                float u = msSinceStrike / (float) HAMMER_DOWNSWING_MS;
+                float easeIn = u * u * u;
+                return new HammerPose(
+                        startLift + (impactLift - startLift) * easeIn,
+                        startAngle + (impactAngle - startAngle) * easeIn,
+                        true, true);
+            }
+            if (msSinceStrike <= HAMMER_IMPACT_HOLD_MS) {
+                float u = (msSinceStrike - HAMMER_DOWNSWING_MS) / (float) (HAMMER_IMPACT_HOLD_MS - HAMMER_DOWNSWING_MS);
+                return new HammerPose(impactLift + 0.06 * u, impactAngle - 4.0F * u, true, true);
+            }
+            float u = (msSinceStrike - HAMMER_IMPACT_HOLD_MS) / (float) (HAMMER_SLAM_MS - HAMMER_IMPACT_HOLD_MS);
+            float easeOut = 1.0F - (1.0F - u) * (1.0F - u);
+            return new HammerPose(
+                    (impactLift + 0.06) + (0.85 - (impactLift + 0.06)) * easeOut,
+                    93.0F + (90.0F - 93.0F) * easeOut,
+                    true, false);
+        }
+        if (pressed) {
+            float c = Mth.clamp(charge, 0.0F, 1.0F);
+            return new HammerPose(0.85 + 2.4 * c, 90.0F - 42.0F * c, false, false);
+        }
+        return new HammerPose(0.85, 90.0F, false, false);
     }
 
     public enum Tool {
@@ -92,10 +157,12 @@ public final class StationArt {
 
         public final String id;
         public final ResourceLocation modelId;
+        public final ModelResourceLocation standaloneModel;
 
         Tool(String id) {
             this.id = id;
             this.modelId = ImmersiveApotheosis.id("station/" + id);
+            this.standaloneModel = ModelResourceLocation.standalone(this.modelId);
         }
     }
 
@@ -114,13 +181,89 @@ public final class StationArt {
     @SubscribeEvent
     public static void registerAdditionalModels(ModelEvent.RegisterAdditional event) {
         for (Tool tool : Tool.values()) {
-            event.register(tool.modelId);
+            event.register(tool.standaloneModel);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        Map<ModelResourceLocation, BakedModel> models = event.getModels();
+        for (Map.Entry<ModelResourceLocation, BakedModel> entry : models.entrySet()) {
+            ModelResourceLocation key = entry.getKey();
+            if ("apotheosis".equals(key.id().getNamespace())
+                    && "gem_cutting_table".equals(key.id().getPath())
+                    && !ModelResourceLocation.INVENTORY_VARIANT.equals(key.getVariant())) {
+                BakedModel original = entry.getValue();
+                if (original != null && !(original instanceof CleanGemCuttingModel)) {
+                    entry.setValue(new CleanGemCuttingModel(original));
+                }
+            }
         }
     }
 
     @SubscribeEvent
     public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
         LOGGED_MISSING.clear();
+    }
+
+    /** True iff any vertex of a baked block quad protrudes above the flat {@code y = 16} tabletop plane. */
+    public static boolean protrudesAboveTabletop(@Nullable int[] vertices) {
+        if (vertices == null || vertices.length < 12) return false;
+        int stride = vertices.length / 4;
+        if (stride < 3) return false;
+        for (int i = 0; i < 4; i++) {
+            if (Float.intBitsToFloat(vertices[i * stride + 1]) > 1.0005F) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Strips static decorative 3D surface clutter above {@code y = 16} on placed {@code apotheosis:gem_cutting_table}
+     * blocks while hands-on Gem Cutting is active, preserving the legs, slate slab, drawer pull, and resource-pack textures.
+     */
+    private static final class CleanGemCuttingModel extends BakedModelWrapper<BakedModel> {
+        private record CacheKey(@Nullable Direction side, @Nullable RenderType renderType) {}
+        private final Map<CacheKey, List<BakedQuad>> filteredCache = new ConcurrentHashMap<>();
+
+        CleanGemCuttingModel(BakedModel original) {
+            super(original);
+        }
+
+        private static List<BakedQuad> filter(List<BakedQuad> raw) {
+            if (raw.isEmpty()) return raw;
+            List<BakedQuad> kept = null;
+            for (int i = 0; i < raw.size(); i++) {
+                BakedQuad q = raw.get(i);
+                if (protrudesAboveTabletop(q.getVertices())) {
+                    if (kept == null) {
+                        kept = new ArrayList<>(raw.size());
+                        for (int j = 0; j < i; j++) kept.add(raw.get(j));
+                    }
+                } else if (kept != null) {
+                    kept.add(q);
+                }
+            }
+            return kept != null ? List.copyOf(kept) : raw;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand) {
+            if (state == null || !StationCache.rules().isStationActive(StationKind.GEM_CUTTING)) {
+                return super.getQuads(state, side, rand);
+            }
+            return filteredCache.computeIfAbsent(new CacheKey(side, null),
+                    k -> filter(super.getQuads(state, side, rand)));
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand,
+                                        ModelData extraData, @Nullable RenderType renderType) {
+            if (state == null || !StationCache.rules().isStationActive(StationKind.GEM_CUTTING)) {
+                return super.getQuads(state, side, rand, extraData, renderType);
+            }
+            return filteredCache.computeIfAbsent(new CacheKey(side, renderType),
+                    k -> filter(super.getQuads(state, side, rand, extraData, renderType)));
+        }
     }
 
     /** Backwards-compatible overload when stage is unavailable (observer fallback). */
@@ -163,7 +306,7 @@ public final class StationArt {
                                   MultiBufferSource buffers, int packedLight) {
         Minecraft mc = Minecraft.getInstance();
         ModelManager mm = mc.getModelManager();
-        BakedModel model = mm.getModel(tool.modelId);
+        BakedModel model = mm.getModel(tool.standaloneModel);
         boolean missing = model == null || model == mm.getMissingModel();
 
         Vec3 loc = StationLayout.workToLocal(kind, workX, workY);
@@ -181,8 +324,10 @@ public final class StationArt {
         }
         boolean still = com.otectus.immersiveapotheosis.config.ClientConfig.get(
                 com.otectus.immersiveapotheosis.config.ClientConfig.REDUCED_MOTION);
-        if (tool == Tool.HAMMER) lift = still ? .55 : anim.msSinceStrike()<145 ? .42 + anim.msSinceStrike()*.003
-                : .85 + (pressed ? 2.4 * Math.min(1,anim.charge()) : 0);
+        HammerPose hammerPose = tool == Tool.HAMMER
+                ? hammerPose(pressed, anim.charge(), anim.strikeCharge(), anim.msSinceStrike(), still)
+                : null;
+        if (hammerPose != null) lift = hammerPose.lift();
         Vec3 worldOff = StationLayout.localToWorld(BlockPos.ZERO, facing, loc.x, kind.inlayHeight + lift, loc.z);
 
         if (missing) {
@@ -214,11 +359,11 @@ public final class StationArt {
                     pose.translate(-.5,-4.4/16,-.8/16);
                 }
                 case HAMMER -> {
-                    // Rotate about the metal face at x=3.2, not the end of the handle.
+                    // Rotate about the striking face at x=3.2 so the face drives squarely onto the hot stud.
                     pose.mulPose(Axis.YP.rotationDegrees(33));
-                    float windup = still ? 0 : pressed ? 27*Math.min(1,anim.charge()) : 0;
-                    pose.mulPose(Axis.ZP.rotationDegrees(90-windup));
-                    pose.translate(-3.2/16,-12.6/16,-.5);
+                    float angle = hammerPose != null ? hammerPose.angleDeg() : 90.0F;
+                    pose.mulPose(Axis.ZP.rotationDegrees(angle));
+                    pose.translate(-3.2 / 16, -12.6 / 16, -.5);
                 }
                 case CUTTER -> {
                     float saw = pressed ? Mth.sin(t * 1.35F) * 6.5F : 0.0F;
@@ -293,17 +438,17 @@ public final class StationArt {
 
         int light = emissive ? LightTexture.FULL_BRIGHT : packedLight;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(SHEET_INLAY));
-        Matrix4f mat = pose.last().pose();
-        Matrix3f norm = pose.last().normal();
+        PoseStack.Pose last = pose.last();
+        Matrix4f mat = last.pose();
 
-        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(1F, 1F, 1F, alpha).uv(u0, v0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(1F, 1F, 1F, alpha).uv(u0, v1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(1F, 1F, 1F, alpha).uv(u1, v1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(1F, 1F, 1F, alpha).uv(u1, v0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
+        vc.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setColor(1F, 1F, 1F, alpha).setUv(u0, v0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setColor(1F, 1F, 1F, alpha).setUv(u0, v1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setColor(1F, 1F, 1F, alpha).setUv(u1, v1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setColor(1F, 1F, 1F, alpha).setUv(u1, v0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
     }
 
     /** Renders a diegetic glyph from {@link #SHEET_MARKS} (4x4 32x32 sheet) flat onto a tabletop mark. */
@@ -324,17 +469,17 @@ public final class StationArt {
 
         int light = emissive ? LightTexture.FULL_BRIGHT : packedLight;
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(SHEET_MARKS));
-        Matrix4f mat = pose.last().pose();
-        Matrix3f norm = pose.last().normal();
+        PoseStack.Pose last = pose.last();
+        Matrix4f mat = last.pose();
 
-        vc.vertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).color(r, g, b, alpha).uv(tu0, tv0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).color(r, g, b, alpha).uv(tu0, tv1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).color(r, g, b, alpha).uv(tu1, tv1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
-        vc.vertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).color(r, g, b, alpha).uv(tu1, tv0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 1F, 0F).endVertex();
+        vc.addVertex(mat, (float) p0.x, (float) p0.y, (float) p0.z).setColor(r, g, b, alpha).setUv(tu0, tv0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p3.x, (float) p3.y, (float) p3.z).setColor(r, g, b, alpha).setUv(tu0, tv1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p2.x, (float) p2.y, (float) p2.z).setColor(r, g, b, alpha).setUv(tu1, tv1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
+        vc.addVertex(mat, (float) p1.x, (float) p1.y, (float) p1.z).setColor(r, g, b, alpha).setUv(tu1, tv0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 1F, 0F);
     }
 
     /** Renders the beveled vertical front Return Rim badge with the {@code ↩} glyph on the operator-facing side. */
@@ -365,17 +510,17 @@ public final class StationArt {
         int light = aimed ? LightTexture.FULL_BRIGHT : packedLight;
 
         VertexConsumer vc = buffers.getBuffer(RenderType.entityTranslucent(SHEET_MARKS));
-        Matrix4f mat = pose.last().pose();
-        Matrix3f norm = pose.last().normal();
+        PoseStack.Pose last = pose.last();
+        Matrix4f mat = last.pose();
 
-        vc.vertex(mat, (float) pTopL.x, (float) pTopL.y, (float) pTopL.z).color(r, g, b, a).uv(tu0, tv0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 0F, 1F).endVertex();
-        vc.vertex(mat, (float) pBotL.x, (float) pBotL.y, (float) pBotL.z).color(r, g, b, a).uv(tu0, tv1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 0F, 1F).endVertex();
-        vc.vertex(mat, (float) pBotR.x, (float) pBotR.y, (float) pBotR.z).color(r, g, b, a).uv(tu1, tv1)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 0F, 1F).endVertex();
-        vc.vertex(mat, (float) pTopR.x, (float) pTopR.y, (float) pTopR.z).color(r, g, b, a).uv(tu1, tv0)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(norm, 0F, 0F, 1F).endVertex();
+        vc.addVertex(mat, (float) pTopL.x, (float) pTopL.y, (float) pTopL.z).setColor(r, g, b, a).setUv(tu0, tv0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 0F, 1F);
+        vc.addVertex(mat, (float) pBotL.x, (float) pBotL.y, (float) pBotL.z).setColor(r, g, b, a).setUv(tu0, tv1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 0F, 1F);
+        vc.addVertex(mat, (float) pBotR.x, (float) pBotR.y, (float) pBotR.z).setColor(r, g, b, a).setUv(tu1, tv1)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 0F, 1F);
+        vc.addVertex(mat, (float) pTopR.x, (float) pTopR.y, (float) pTopR.z).setColor(r, g, b, a).setUv(tu1, tv0)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(last, 0F, 0F, 1F);
     }
 
     private StationArt() {}

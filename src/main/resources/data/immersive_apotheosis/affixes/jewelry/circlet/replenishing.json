@@ -1,46 +1,49 @@
 {
-  "conditions": [
+  "neoforge:conditions": [
     {
-      "type": "forge:mod_loaded",
+      "type": "neoforge:mod_loaded",
       "modid": "irons_spellbooks"
     }
   ],
   "type": "apotheosis:attribute",
   "attribute": "irons_spellbooks:mana_regen",
-  "operation": "MULTIPLY_BASE",
-  "values": {
-    "common": {
-      "min": 0.05,
-      "steps": 5,
-      "step": 0.01
-    },
-    "uncommon": {
-      "min": 0.06,
-      "steps": 5,
-      "step": 0.01
-    },
-    "rare": {
-      "min": 0.08,
-      "steps": 5,
-      "step": 0.01
-    },
-    "epic": {
-      "min": 0.1,
-      "steps": 6,
-      "step": 0.01
-    },
-    "mythic": {
-      "min": 0.12,
-      "steps": 8,
-      "step": 0.01
-    },
-    "ancient": {
-      "min": 0.15,
-      "steps": 10,
-      "step": 0.01
+  "categories": [
+    "immersive_apotheosis:circlet"
+  ],
+  "definition": {
+    "affix_type": "stat",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
     }
   },
-  "types": [
-    "immersive_apotheosis:circlet"
-  ]
+  "operation": "add_multiplied_base",
+  "values": {
+    "apotheosis:common": {
+      "min": 0.05,
+      "max": 0.1,
+      "step": 0.01
+    },
+    "apotheosis:uncommon": {
+      "min": 0.06,
+      "max": 0.11,
+      "step": 0.01
+    },
+    "apotheosis:rare": {
+      "min": 0.08,
+      "max": 0.13,
+      "step": 0.01
+    },
+    "apotheosis:epic": {
+      "min": 0.1,
+      "max": 0.16,
+      "step": 0.01
+    },
+    "apotheosis:mythic": {
+      "min": 0.12,
+      "max": 0.2,
+      "step": 0.01
+    }
+  }
 }

@@ -11,72 +11,96 @@ description='''
 The Immersive family's home for Apotheosis. Master craftsmanship earns sockets, Immersive Smithing, Tanning and Jewelry work together with affixes and gems, and Apotheosis's reforging, salvaging, gem cutting, augmenting, socketing and sigil stations become hands-on in-world crafts. Apotheosis still decides what is rolled; your skill decides how well it lands.
 '''
 
+[[mixins]]
+config="${mod_id}.mixins.json"
+
 [[dependencies.${mod_id}]]
-    modId="forge"
-    mandatory=true
-    versionRange="${forge_version_range}"
+    modId="neoforge"
+    type="required"
+    versionRange="${neo_version_range}"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="minecraft"
-    mandatory=true
+    type="required"
     versionRange="${minecraft_version_range}"
     ordering="NONE"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="apotheosis"
-    mandatory=true
+    type="required"
     versionRange="${apotheosis_version_range}"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
+    modId="placebo"
+    type="required"
+    versionRange="${placebo_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="apothic_attributes"
+    type="required"
+    versionRange="${apothic_attributes_version_range}"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
     modId="immersive_smithing"
-    mandatory=false
-    versionRange="[1.0,)"
+    type="optional"
+    versionRange="[1.3,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="immersive_tanning"
-    mandatory=false
-    versionRange="[1.0,)"
+    type="optional"
+    versionRange="[1.4,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="immersive_jewelry"
-    mandatory=false
-    versionRange="[1.0,)"
-    ordering="AFTER"
-    side="BOTH"
-
-[[dependencies.${mod_id}]]
-    modId="apothiccurios"
-    mandatory=false
-    versionRange="[1.0,)"
+    type="optional"
+    versionRange="[1.4,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="immersive_enchanting"
-    mandatory=false
-    versionRange="[1.0,)"
+    type="optional"
+    versionRange="[1.3,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="runicskills"
+    type="optional"
+    versionRange="[2.5,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="curios"
+    type="optional"
+    versionRange="[9.0,)"
     ordering="AFTER"
     side="BOTH"
 
 [[dependencies.${mod_id}]]
     modId="jei"
-    mandatory=false
-    versionRange="[15,)"
+    type="optional"
+    versionRange="[19,)"
     ordering="AFTER"
     side="CLIENT"
 
 [[dependencies.${mod_id}]]
     modId="jade"
-    mandatory=false
-    versionRange="[11,)"
+    type="optional"
+    versionRange="[15,)"
     ordering="AFTER"
     side="CLIENT"

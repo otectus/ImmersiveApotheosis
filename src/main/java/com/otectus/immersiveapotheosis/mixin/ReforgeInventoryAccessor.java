@@ -1,6 +1,6 @@
 package com.otectus.immersiveapotheosis.mixin;
 
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingTableTile;
 import dev.shadowsoffire.placebo.cap.InternalItemHandler;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;

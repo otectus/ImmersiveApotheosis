@@ -21,14 +21,16 @@ import com.otectus.immersiveapotheosis.world.StationRouter;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.phys.AABB;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixInstance;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.AdventureConfig;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.affix.AffixInstance;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
+import dev.shadowsoffire.apotheosis.socket.gem.UnsocketedGem;
 import dev.shadowsoffire.placebo.util.EnchantmentUtils;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -36,7 +38,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraftforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.util.List;
 
@@ -97,12 +99,12 @@ final class StationChecks {
         BlockPos local = TestSupport.TABLE;
         h.setBlock(local, TestSupport.block("apotheosis:salvaging_table"));
 
-        // Common gem salvages to 1..2 gem dust (summed max = 2 < default salvageMinOutputs = 4).
+        // Cracked gem salvages to 1..2 gem dust (summed max = 2 < default salvageMinOutputs = 4).
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() == 0)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                 .findFirst().orElseThrow();
-        ItemStack commonGem = GemRegistry.createGemStack(gem, TestSupport.rarity("common"));
-        StationReason r = TestSupport.useRole(h, p, local, StationRecord.Role.BATCH, 0, commonGem, false);
+        ItemStack crackedGem = GemRegistry.createGemStack(gem, Purity.CRACKED);
+        StationReason r = TestSupport.useRole(h, p, local, StationRecord.Role.BATCH, 0, crackedGem, false);
         h.assertTrue(r == StationReason.OK, "Single small-output item deposit OK, got " + r);
 
         TestSupport.cancelThenBind(h, p, local, start -> {
@@ -132,13 +134,13 @@ final class StationChecks {
 
         if (simple) {
             // Simple Reforging Table caps at RARE and rejects EPIC material with CAP!
-            StationReason epicRes = TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.EPIC_MATERIAL.get(), 4), true);
+            StationReason epicRes = TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("epic"), 4), true);
             h.assertTrue(epicRes == StationReason.CAP, "Simple Reforging Table rejects EPIC material with CAP, got " + epicRes);
         }
 
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TARGET, 0, new ItemStack(Items.DIAMOND_SWORD), false) == StationReason.OK, "Target placed");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 16), true) == StationReason.OK, "Materials placed");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.REBIRTH, 0, new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16), true) == StationReason.OK, "Rebirth sigils placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("rare"), 16), true) == StationReason.OK, "Materials placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.REBIRTH, 0, new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16), true) == StationReason.OK, "Rebirth sigils placed");
         // Choose offer slot 1 (Rare II -> costs exact 208 XP points on Simple/Full Rare II!)
         h.assertTrue(TestSupport.clickEmpty(h, p, local, StationRecord.Role.CHOICE, 1, false) == StationReason.OK, "Selected offer II");
 
@@ -189,7 +191,7 @@ final class StationChecks {
                                 && ready.phase() == StationRecord.Phase.OUTPUT && p.getUUID().equals(ready.owner()),
                         "Wrong transaction or owner " + collectionState(host, p));
                 h.assertTrue(play != Play.PERFECT || StationInventory.exactMatch(paid, tray),
-                        "Perfect roll changed between bind and tray " + signature(paid) + " -> " + signature(tray));
+                        "Perfect roll changed between bind and tray " + signature(host, paid) + " -> " + signature(host, tray));
                 collectReforge(h, p, host, tray, pointsAfterBind);
                 h.assertTrue(p.containerMenu == p.inventoryMenu, "No station menu opened");
                 TestSupport.releaseIfAny(h, local);
@@ -198,9 +200,9 @@ final class StationChecks {
         });
     }
 
-    private static String signature(ItemStack stack) {
+    private static String signature(StationHost host, ItemStack stack) {
         if (stack.isEmpty()) return "-";
-        return stack + "#" + Integer.toHexString(stack.serializeNBT().hashCode())
+        return stack + "#" + Integer.toHexString(stack.saveOptional(host.level().registryAccess()).hashCode())
                 + (stack.is(Items.DIAMOND_SWORD) ? "/sockets=" + SocketHelper.getSockets(stack) : "");
     }
 
@@ -209,10 +211,10 @@ final class StationChecks {
         return "pos=" + host.pos() + " tick=" + host.level().getGameTime() + " actor=" + p.getUUID()
                 + " owner=" + r.owner() + "/" + r.ownerUntil() + " last=" + r.lastTx() + " " + r.phase()
                 + " rev=" + r.revision() + " tray=" + r.rolesOf(StationRecord.Role.TRAY).stream()
-                .limit(3).map(e -> signature(e.stack())).toList()
-                + " native=" + host.copyNativeSlots().stream().limit(4).map(StationChecks::signature).toList()
-                + " hand=" + signature(p.getMainHandItem()) + " bag=" + p.getInventory().items.stream()
-                .filter(s -> !s.isEmpty()).limit(5).map(StationChecks::signature).toList()
+                .limit(3).map(e -> signature(host, e.stack())).toList()
+                + " native=" + host.copyNativeSlots().stream().limit(4).map(s -> signature(host, s)).toList()
+                + " hand=" + signature(host, p.getMainHandItem()) + " bag=" + p.getInventory().items.stream()
+                .filter(s -> !s.isEmpty()).limit(5).map(s -> signature(host, s)).toList()
                 + " ground=" + groundSwords(host);
     }
 
@@ -292,16 +294,16 @@ final class StationChecks {
         h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
 
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() <= 1 && g.getMaxRarity().ordinal() >= 2)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CHIPPED.ordinal())
                 .findFirst().orElseThrow();
-        ItemStack g1 = GemRegistry.createGemStack(gem, TestSupport.rarity("uncommon"));
-        ItemStack g2 = GemRegistry.createGemStack(gem, TestSupport.rarity("uncommon"));
+        ItemStack g1 = GemRegistry.createGemStack(gem, Purity.CHIPPED);
+        ItemStack g2 = GemRegistry.createGemStack(gem, Purity.CHIPPED);
 
-        // Exact 3 dust: Uncommon -> Rare costs 3 dust; Perfect 50% refund = floor(3 * 0.5) = 1 -> net 2 spent (1 left)!
+        // Exact 3 dust: Chipped -> Flawed costs 3 dust + 3 timeworn_fabric; Perfect 50% refund = floor(3 * 0.5) = 1 -> net 2 spent (1 left)!
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, g1, false) == StationReason.OK, "Gem 1 placed");
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, g2, false) == StationReason.OK, "Twin gem placed");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Adventure.Items.GEM_DUST.get(), 3), true) == StationReason.OK, "3 dust placed");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.UNCOMMON_MATERIAL.get(), 4), true) == StationReason.OK, "Materials placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 3), true) == StationReason.OK, "3 dust placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("uncommon"), 4), true) == StationReason.OK, "Materials placed");
 
         TestSupport.cancelThenBind(h, p, local, start -> {
             if (!perfect) {
@@ -327,10 +329,45 @@ final class StationChecks {
                 StationHost host = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
                 StationRecord rec = host.readRecord();
                 ItemStack outGem = rec.findRole(StationRecord.Role.TRAY, 0).map(StationRecord.RoleEntry::copyStack).orElse(ItemStack.EMPTY);
-                h.assertTrue(!outGem.isEmpty() && GemInstance.unsocketed(outGem).rarity().get().ordinal() == 2,
-                        "Cut gem upgraded from Uncommon(1) to Rare(2)");
+                h.assertTrue(!outGem.isEmpty() && UnsocketedGem.of(outGem).purity() == Purity.FLAWED,
+                        "Cut gem upgraded from Chipped(1) to Flawed(2)");
                 int dustLeft = rec.findRole(StationRecord.Role.DUST, 0).map(e -> e.stack().getCount()).orElse(0);
                 h.assertTrue(dustLeft == 1, "3 dust with 50% Perfect refund must leave 1 dust (net 2 spent), got " + dustLeft);
+                TestSupport.releaseIfAny(h, local);
+                h.succeed();
+            });
+        });
+    }
+
+    /** Verifies Apotheosis 8.x data-driven PurityUpgradeRecipe lower-tier material alternatives (Chipped with 9 common materials). */
+    static void cutLowerTierMaterial(GameTestHelper h) {
+        FakePlayer p = TestSupport.player(h);
+        BlockPos local = TestSupport.TABLE;
+        h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
+
+        Gem gem = GemRegistry.INSTANCE.getValues().stream()
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CHIPPED.ordinal())
+                .findFirst().orElseThrow();
+        ItemStack g1 = GemRegistry.createGemStack(gem, Purity.CHIPPED);
+        ItemStack g2 = GemRegistry.createGemStack(gem, Purity.CHIPPED);
+
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, g1, false) == StationReason.OK, "Gem 1 placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, g2, false) == StationReason.OK, "Twin placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 3), true) == StationReason.OK, "3 dust placed");
+        // Chipped purity_upgrade accepts 9 mysterious_scrap_metal (common material) as an alternative to 3 timeworn_fabric.
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("common"), 10), true) == StationReason.OK, "10 common mats placed");
+
+        TestSupport.cancelThenBind(h, p, local, start -> {
+            List<WorkInput> inputs = TestSupport.referenceInputs(start, false);
+            TestSupport.streamInputs(h, p, start, inputs, res -> {
+                h.assertTrue(res.band() == OutcomeBand.PERFECT, "Expected PERFECT lower-tier cut, got " + res.band());
+                StationHost host = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
+                StationRecord rec = host.readRecord();
+                ItemStack outGem = rec.findRole(StationRecord.Role.TRAY, 0).map(StationRecord.RoleEntry::copyStack).orElse(ItemStack.EMPTY);
+                h.assertTrue(!outGem.isEmpty() && UnsocketedGem.of(outGem).purity() == Purity.FLAWED,
+                        "Cut gem upgraded from Chipped to Flawed via 9 common materials");
+                int matLeft = rec.findRole(StationRecord.Role.MATERIAL, 0).map(e -> e.stack().getCount()).orElse(0);
+                h.assertTrue(matLeft == 1, "10 common mats - 9 cost must leave 1, got " + matLeft);
                 TestSupport.releaseIfAny(h, local);
                 h.succeed();
             });
@@ -349,15 +386,30 @@ final class StationChecks {
         var beforeId = beforeAffixes.get(0).affix().getId();
 
         h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TARGET, 0, sword, false) == StationReason.OK, "Target placed");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ENHANCEMENT, 0, new ItemStack(Adventure.Items.SIGIL_OF_ENHANCEMENT.get(), 8), true) == StationReason.OK, "Enhancement sigils placed");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.ENHANCEMENT, 0, new ItemStack(Apoth.Items.SIGIL_OF_ENHANCEMENT.value(), 8), true) == StationReason.OK, "Enhancement sigils placed");
         h.assertTrue(TestSupport.clickEmpty(h, p, local, StationRecord.Role.AFFIX, 0, false) == StationReason.OK, "Selected affix 0");
         h.assertTrue(TestSupport.clickEmpty(h, p, local, StationRecord.Role.MODE, reroll ? 1 : 0, false) == StationReason.OK, "Selected mode");
 
+        // Apotheosis 8.x AugmentingMenu requires XP levels in addition to Sigils of Enhancement.
+        int requiredLevels = reroll ? AdventureConfig.rerollLevelCost : AdventureConfig.upgradeLevelCost;
+        if (requiredLevels > 0) {
+            StationReason lowLevel = TestSupport.clickEmpty(h, p, local, StationRecord.Role.SEAL, 0, false);
+            h.assertTrue(lowLevel == StationReason.LOW_LEVEL, "Insufficient XP rejected with LOW_LEVEL, got " + lowLevel);
+            p.giveExperienceLevels(requiredLevels + 25);
+        }
+        int expectedXpPoints = EnchantmentUtils.getTotalExperienceForLevel(requiredLevels);
+        int pointsBefore = EnchantmentUtils.getTotalExperienceForLevel(p.experienceLevel)
+                + Math.round(p.experienceProgress * p.getXpNeededForNextLevel());
+
         TestSupport.cancelThenBind(h, p, local, start -> {
             StationHost boundHost = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
-            int expectedCost = reroll ? AugmentingMenu.REROLL_COST : AugmentingMenu.UPGRADE_COST;
+            int expectedCost = reroll ? AdventureConfig.rerollSigilCost : AdventureConfig.upgradeSigilCost;
             h.assertTrue(boundHost.getNativeCopy(0).getCount() == 8 - expectedCost,
                     "Exact sigil cost spent at bind (" + expectedCost + ")");
+            int pointsAfter = EnchantmentUtils.getTotalExperienceForLevel(p.experienceLevel)
+                    + Math.round(p.experienceProgress * p.getXpNeededForNextLevel());
+            h.assertTrue(pointsBefore - pointsAfter == expectedXpPoints,
+                    "Exact XP spent at bind (" + expectedXpPoints + "), actual=" + (pointsBefore - pointsAfter));
 
             if (interruptAfterPaid) {
                 TestSupport.afterTicks(h, 5, () -> {
@@ -460,12 +512,12 @@ final class StationChecks {
         h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
 
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                 .findFirst().orElseThrow();
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false) == StationReason.OK, "Gem 1");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false) == StationReason.OK, "Gem 2");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Adventure.Items.GEM_DUST.get(), 10), true) == StationReason.OK, "Dust");
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.COMMON_MATERIAL.get(), 4), true) == StationReason.OK, "Mats");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, Purity.CRACKED), false) == StationReason.OK, "Gem 1");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, Purity.CRACKED), false) == StationReason.OK, "Gem 2");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 10), true) == StationReason.OK, "Dust");
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("common"), 4), true) == StationReason.OK, "Mats");
 
         h.assertTrue(TestSupport.clickEmpty(h, p, local, StationRecord.Role.SEAL, 0, false) == StationReason.OK, "Armed");
         OwnerViewS2C armed = TestSupport.last(p, OwnerViewS2C.class);

@@ -16,44 +16,61 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.client.gui.overlay.ForgeGui;
-import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.client.event.RenderGuiOverlayEvent;
-import net.minecraftforge.client.gui.overlay.VanillaGuiOverlay;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
+import net.neoforged.neoforge.client.event.RenderGuiLayerEvent;
+import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 
 import java.util.ArrayList;
 import java.util.List;
 
 /** One decision card. Its top edge never moves with the tool, hotbar or vanilla action bar. */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
 public final class StationHud {
-    private static final ResourceLocation SKILL_TITLE = new ResourceLocation("runicskills", "title_overlay");
+    private static final ResourceLocation SKILL_TITLE = ResourceLocation.fromNamespaceAndPath("runicskills", "title_overlay");
+    private static boolean pushedSkillTitle;
 
-    // The upstream renderer advances its queue as it draws. Render it once in the side margin.
+    record SkillTitleTransform(float tx, float ty, float scale) {}
+
+    /**
+     * Computes a compact upper-left placement for Runic Skills' centered title overlay
+     * (drawn natively around {@code x = width / 2, y = height / 4 + 3.5}) that clears the
+     * top station card, central workpiece, right minimap, and full 10-line bottom-left chat.
+     */
+    static SkillTitleTransform skillTitleTransform(int width, int height) {
+        float scale = Math.max(0.35F, Math.min(0.58F, width / 800.0F));
+        float tx = width * (0.16F - 0.5F * scale);
+        float ty = height * 0.30F - (height * 0.25F + 3.5F) * scale;
+        return new SkillTitleTransform(tx, ty, scale);
+    }
+
+    // Position Runic Skills' title overlay in the upper-left margin cleanly via Pre/Post pose transform without canceling.
     @SubscribeEvent(priority = EventPriority.LOWEST)
-    public static void positionSkillTitle(RenderGuiOverlayEvent.Pre event) {
-        if (!SKILL_TITLE.equals(event.getOverlay().id())) return;
+    public static void positionSkillTitlePre(RenderGuiLayerEvent.Pre event) {
+        if (!SKILL_TITLE.equals(event.getName()) || event.isCanceled()) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null || !(mc.gui instanceof ForgeGui gui)) return;
+        if (mc.screen != null || mc.options.hideGui) return;
         if (!StationClient.isEngaged() && !StationClient.isAimingAtStation()) return;
-        int width = event.getWindow().getGuiScaledWidth();
-        int height = event.getWindow().getGuiScaledHeight();
-        float scale = Math.min(0.65F, width / 800F);
         var graphics = event.getGuiGraphics();
-        event.setCanceled(true);
+        int width = graphics.guiWidth();
+        int height = graphics.guiHeight();
+        SkillTitleTransform tf = skillTitleTransform(width, height);
         graphics.pose().pushPose();
-        try {
-            graphics.pose().translate(width * (0.21F - scale / 2), height * (0.65F - scale / 4), 0);
-            graphics.pose().scale(scale, scale, 1);
-            event.getOverlay().overlay().render(gui, graphics, event.getPartialTick(), width, height);
-        } finally {
-            graphics.pose().popPose();
-        }
+        graphics.pose().translate(tf.tx(), tf.ty(), 0);
+        graphics.pose().scale(tf.scale(), tf.scale(), 1);
+        pushedSkillTitle = true;
+    }
+
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void positionSkillTitlePost(RenderGuiLayerEvent.Post event) {
+        if (!pushedSkillTitle || !SKILL_TITLE.equals(event.getName())) return;
+        pushedSkillTitle = false;
+        event.getGuiGraphics().pose().popPose();
     }
 
     private static long jadeTick = -1;
@@ -85,13 +102,13 @@ public final class StationHud {
     }
 
     @SubscribeEvent
-    public static void hideFocusCrosshair(RenderGuiOverlayEvent.Pre event) {
-        if (event.getOverlay() == VanillaGuiOverlay.CROSSHAIR.type() && StationFocus.isCapturingMouse()
+    public static void hideFocusCrosshair(RenderGuiLayerEvent.Pre event) {
+        if (VanillaGuiLayers.CROSSHAIR.equals(event.getName()) && StationFocus.isCapturingMouse()
                 && StationClient.isWorking()) event.setCanceled(true);
     }
 
     @SubscribeEvent
-    public static void draw(net.minecraftforge.client.event.RenderGuiEvent.Post event) {
+    public static void draw(RenderGuiEvent.Post event) {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.screen != null || mc.options.hideGui) return;
         var g = event.getGuiGraphics();
@@ -149,8 +166,9 @@ public final class StationHud {
                 && (pos == null || !StationClient.isAimingAtStation())) pos = av.resolved().host().pos();
         if (pos == null) return;
         StationKind kind = StationHosts.kindOf(mc.level.getBlockState(pos));
-        if (kind == null || !StationCache.rules().isEnabled(kind)) return;
+        if (kind == null) return;
         var view = StationCache.getPublicView(mc.level, pos);
+        if (!StationCache.rules().isStationActive(kind) && view == null) return;
         var v = StationCache.ownerViewFor(mc.level.dimension().location(), pos);
         boolean receipt = av != null && view != null && av.resolved().host().equals(view.host())
                 && av.resolved().revision() == view.revision();

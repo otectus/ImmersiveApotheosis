@@ -4,9 +4,11 @@ import com.otectus.immersiveapotheosis.session.ClaimManager;
 import com.otectus.immersiveapotheosis.session.StationSession;
 import com.otectus.immersiveapotheosis.station.StationReason;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.ByteArrayTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -62,11 +64,11 @@ class TransactionTest {
     @Test
     void preflightRejectsOversizedRecordsAndPackingRespectsTagsAndMaxStack() {
         ItemStack a = new ItemStack(Items.IRON_INGOT, 40);
-        a.getOrCreateTag().putInt("K", 1);
+        CustomData.update(DataComponents.CUSTOM_DATA, a, tag -> tag.putInt("K", 1));
         ItemStack b = new ItemStack(Items.IRON_INGOT, 40);
-        b.getOrCreateTag().putInt("K", 1);
+        CustomData.update(DataComponents.CUSTOM_DATA, b, tag -> tag.putInt("K", 1));
         ItemStack c = new ItemStack(Items.IRON_INGOT, 10);
-        c.getOrCreateTag().putInt("K", 2);
+        CustomData.update(DataComponents.CUSTOM_DATA, c, tag -> tag.putInt("K", 2));
 
         StationInventory.PackResult packed = StationInventory.packIntoCopies(
                 List.of(ItemStack.EMPTY, ItemStack.EMPTY), List.of(a, b, c), 2);
@@ -75,11 +77,11 @@ class TransactionTest {
         assertEquals(16, packed.nativeSlots().get(1).getCount());
         assertEquals(1, packed.overflow().size());
         assertEquals(10, packed.overflow().get(0).getCount());
-        assertEquals(2, packed.overflow().get(0).getTag().getInt("K"));
+        assertEquals(2, packed.overflow().get(0).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getInt("K"));
 
         // Oversized record rejected by preflight (>512 KiB)
         ItemStack huge = new ItemStack(Items.PAPER);
-        huge.getOrCreateTag().put("Big", new ByteArrayTag(new byte[StationRecord.MAX_RECORD_BYTES + 1024]));
+        CustomData.update(DataComponents.CUSTOM_DATA, huge, tag -> tag.put("Big", new ByteArrayTag(new byte[StationRecord.MAX_RECORD_BYTES + 1024])));
         StationRecord bad = StationRecord.empty(StationKind.SALVAGING, (byte) 0).toBuilder()
                 .putRole(StationRecord.Role.TRAY, 0, huge)
                 .build();

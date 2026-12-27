@@ -12,7 +12,7 @@ These commands do not force-load chunks. For a fault, preserve the save and logs
 
 ## Permission nodes
 
-Immersive Apotheosis registers one Forge `PermissionNode<Boolean>` during `PermissionGatherEvent.Nodes` (compatible with LuckPerms, FTB Ranks, and other Forge `PermissionAPI` providers):
+Immersive Apotheosis registers one NeoForge `PermissionNode<Boolean>` during `PermissionGatherEvent.Nodes` (compatible with LuckPerms, FTB Ranks, and other NeoForge `PermissionAPI` providers):
 
 | Node | Type | Default | Config gate | Effect |
 |---|---|---|---|---|

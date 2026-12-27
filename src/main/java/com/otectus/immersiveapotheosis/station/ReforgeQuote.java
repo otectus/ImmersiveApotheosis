@@ -5,25 +5,26 @@ import com.otectus.immersiveapotheosis.session.AdapterScope;
 import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixInstance;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingRecipe;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.affix.AffixInstance;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingMenu;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingRecipe;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingTableTile;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
 import dev.shadowsoffire.apotheosis.util.ApothMiscUtil;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import dev.shadowsoffire.placebo.util.EnchantmentUtils;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -57,18 +58,6 @@ public final class ReforgeQuote {
             return empty(host, StationReason.INCOMPATIBLE, ruleEpoch);
         }
 
-        // Safely verify loaded rarity cap (shortened datapack rarity list must yield DISABLED, never crash).
-        LootRarity maxCap;
-        try {
-            maxCap = tile.getMaxRarity();
-        } catch (RuntimeException e) {
-            ImmersiveApotheosis.LOGGER.warn("Reforging table at {} has invalid max rarity in loaded datapack: {}", host.pos(), e.toString());
-            return empty(host, StationReason.DISABLED, ruleEpoch);
-        }
-        if (maxCap == null) {
-            return empty(host, StationReason.DISABLED, ruleEpoch);
-        }
-
         ItemStack target = record.findRole(StationRecord.Role.TARGET, 0).map(StationRecord.RoleEntry::copyStack).orElse(ItemStack.EMPTY);
         if (target.isEmpty()) return empty(host, StationReason.NO_TARGET, ruleEpoch);
         if (LootCategory.forItem(target).isNone()) return empty(host, StationReason.INVALID_BASE, ruleEpoch);
@@ -82,20 +71,33 @@ public final class ReforgeQuote {
             return empty(host, StationReason.INVALID_MATERIAL, ruleEpoch);
         }
         LootRarity matRarity = matRarityHolder.get();
-        if (!tile.isValidRarityMat(matStack)) {
-            return empty(host, StationReason.CAP, ruleEpoch);
+
+        ReforgingRecipe recipe;
+        try {
+            recipe = tile.getRecipeFor(matRarity);
+        } catch (RuntimeException e) {
+            ImmersiveApotheosis.LOGGER.warn("Reforging table at {} failed recipe lookup in loaded datapack: {}", host.pos(), e.toString());
+            return empty(host, StationReason.DISABLED, ruleEpoch);
         }
-        ReforgingRecipe recipe = tile.getRecipeFor(matRarity);
         if (recipe == null) {
-            return empty(host, StationReason.NO_RECIPE, ruleEpoch);
+            boolean existsOnAnyTable = false;
+            for (RecipeHolder<ReforgingRecipe> rh : host.level().getRecipeManager().getAllRecipesFor(Apoth.RecipeTypes.REFORGING)) {
+                if (rh.value().rarity().equals(matRarityHolder)) {
+                    existsOnAnyTable = true;
+                    break;
+                }
+            }
+            return empty(host, existsOnAnyTable ? StationReason.CAP : StationReason.NO_RECIPE, ruleEpoch);
         }
+
+        ResourceLocation recipeId = findRecipeId(host, recipe, RarityRegistry.INSTANCE.getKey(matRarity));
         if (recipe.matCost() < 0 || recipe.sigilCost() < 0 || recipe.levelCost() < 0) {
             return empty(host, StationReason.INVALID_DATA, ruleEpoch);
         }
         if (recipe.matCost() > 85 || recipe.sigilCost() > 85 || recipe.levelCost() > 85) {
-            ImmersiveApotheosis.LOGGER.warn("Reforging recipe {} has costs exceeding native byte sync range", recipe.getId());
+            ImmersiveApotheosis.LOGGER.warn("Reforging recipe {} has costs exceeding native byte sync range", recipeId);
         }
-        if (!sigilStack.isEmpty() && !sigilStack.is(Adventure.Items.SIGIL_OF_REBIRTH.get())) {
+        if (!sigilStack.isEmpty() && !sigilStack.is(Apoth.Items.SIGIL_OF_REBIRTH.value())) {
             return empty(host, StationReason.WRONG_ITEM, ruleEpoch);
         }
 
@@ -172,8 +174,7 @@ public final class ReforgeQuote {
         }
 
         ResourceLocation rarityId = RarityRegistry.INSTANCE.getKey(matRarity);
-        ResourceLocation itemKey = ForgeRegistries.ITEMS.getKey(target.getItem());
-        if (itemKey == null) itemKey = new ResourceLocation("minecraft", "air");
+        ResourceLocation itemKey = BuiltInRegistries.ITEM.getKey(target.getItem());
 
         List<Quote.Entry> entries = new ArrayList<>(3);
         for (int i = 0; i < 3; i++) {
@@ -198,19 +199,30 @@ public final class ReforgeQuote {
         boolean validSel = selected >= 0 && selected < 3;
         boolean ready = validSel && available[selected];
         StationReason topReason = !validSel ? StationReason.NO_CHOICE : reasons[selected];
-        int tier = Math.max(0, Math.min(5, matRarity.ordinal()));
+        int tier = StationRules.ordinalOf(matRarity);
 
-        String fp = persistedSeed + "|" + recipe.getId() + "|" + selected + "|"
-                + StationInventory.stackFingerprint(target) + "|"
-                + StationInventory.stackFingerprint(matStack) + "|"
-                + StationInventory.stackFingerprint(sigilStack) + "|"
-                + (validSel ? StationInventory.stackFingerprint(offered[selected]) : "NONE");
+        var reg = host.level().registryAccess();
+        String fp = persistedSeed + "|" + recipeId + "|" + selected + "|"
+                + StationInventory.stackFingerprint(target, reg) + "|"
+                + StationInventory.stackFingerprint(matStack, reg) + "|"
+                + StationInventory.stackFingerprint(sigilStack, reg) + "|"
+                + (validSel ? StationInventory.stackFingerprint(offered[selected], reg) : "NONE");
 
         Quote quote = new Quote(UUID.randomUUID(), host.kind(), StationRecord.Op.REFORGE,
                 0, 3, validSel ? selected : StationRecord.NO_SELECTED_ENTRY,
                 StationRecord.Mode.NONE, topReason, ruleEpoch, tier, ready, false, fp, entries);
 
-        return new Inspection(quote, persistedSeed, recipe.getId(), offered, matCosts, sigilCosts, levelCosts, pointCosts);
+        return new Inspection(quote, persistedSeed, recipeId, offered, matCosts, sigilCosts, levelCosts, pointCosts);
+    }
+
+    @Nullable
+    private static ResourceLocation findRecipeId(StationHost host, ReforgingRecipe target, @Nullable ResourceLocation fallback) {
+        for (RecipeHolder<ReforgingRecipe> rh : host.level().getRecipeManager().getAllRecipesFor(Apoth.RecipeTypes.REFORGING)) {
+            if (rh.value() == target || rh.value().equals(target)) {
+                return rh.id();
+            }
+        }
+        return fallback;
     }
 
     /**

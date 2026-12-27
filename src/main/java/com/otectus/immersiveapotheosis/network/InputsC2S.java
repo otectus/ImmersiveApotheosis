@@ -1,18 +1,18 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.minigame.WorkDefinition;
 import com.otectus.immersiveapotheosis.minigame.WorkInput;
 import com.otectus.immersiveapotheosis.session.InputSequence;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 5 C->S: 1..10 contiguous 20 ms gesture samples (§2.5).
@@ -23,7 +23,11 @@ public record InputsC2S(
         UUID txId,
         int firstStep,
         List<WorkInput> frames
-) {
+) implements CustomPacketPayload {
+    public static final Type<InputsC2S> TYPE = new Type<>(ImmersiveApotheosis.id("inputs"));
+    public static final StreamCodec<FriendlyByteBuf, InputsC2S> STREAM_CODEC =
+            StreamCodec.ofMember(InputsC2S::encode, InputsC2S::decode);
+
     public static final int MAX_FRAMES = InputSequence.MAX_BATCH_STEPS;
 
     public InputsC2S {
@@ -34,6 +38,11 @@ public record InputsC2S(
                 || firstStep > WorkDefinition.MAX_STEPS - frames.size()) {
             throw new IllegalArgumentException("Invalid work input batch bounds");
         }
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -70,13 +79,5 @@ public record InputsC2S(
         }
         StationWire.ensureFullyRead(buf);
         return new InputsC2S(h, txId, first, frames);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ServerPlayer player = ctx.get().getSender();
-        if (player != null) {
-            StationWorkHandler.onInputs(player, this);
-        }
-        ctx.get().setPacketHandled(true);
     }
 }

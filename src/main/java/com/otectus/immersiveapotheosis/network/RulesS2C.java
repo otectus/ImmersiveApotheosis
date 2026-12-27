@@ -6,12 +6,9 @@ import com.otectus.immersiveapotheosis.session.Permissions;
 import com.otectus.immersiveapotheosis.station.StationController;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
-
-import java.util.function.Supplier;
 
 /**
  * ID 0 S->C: Effective server rules & policy snapshot synced on login, respawn, dimension change,
@@ -30,11 +27,20 @@ public record RulesS2C(
         int graceTicks,
         int maxReachHundredths,
         int modeFlags
-) {
+) implements CustomPacketPayload {
+    public static final Type<RulesS2C> TYPE = new Type<>(ImmersiveApotheosis.id("rules"));
+    public static final StreamCodec<FriendlyByteBuf, RulesS2C> STREAM_CODEC =
+            StreamCodec.ofMember(RulesS2C::encode, RulesS2C::decode);
+
     public static final int FLAG_OUTPUT_AUTOMATION = 1;
     public static final int FLAG_ALLOW_TOGGLE_HOLD = 1 << 1;
     public static final int FLAG_SHORT_SALVAGE = 1 << 2;
     public static final int FLAG_HANDS_ON_SIGILS = 1 << 3;
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
 
     public static RulesS2C forPlayer(ServerPlayer player) {
         int mask = 0;
@@ -70,7 +76,14 @@ public record RulesS2C(
     public boolean outputAutomation() { return (modeFlags & FLAG_OUTPUT_AUTOMATION) != 0; }
     public boolean allowToggleHold() { return (modeFlags & FLAG_ALLOW_TOGGLE_HOLD) != 0; }
     public boolean shortSalvage() { return (modeFlags & FLAG_SHORT_SALVAGE) != 0; }
-    public boolean handsOnSigils() { return (modeFlags & FLAG_HANDS_ON_SIGILS) != 0; }
+    public boolean handsOnSigils() { return adventure && (modeFlags & FLAG_HANDS_ON_SIGILS) != 0; }
+    public boolean isStationActive(StationKind kind) {
+        if (!adventure || kind == null) return false;
+        if (kind == StationKind.SOCKETING) {
+            return isEnabled(StationKind.SOCKETING) || handsOnSigils();
+        }
+        return isEnabled(kind);
+    }
     public double maxReach() { return maxReachHundredths / 100.0; }
 
     public void encode(FriendlyByteBuf buf) {
@@ -108,10 +121,5 @@ public record RulesS2C(
         StationWire.ensureFullyRead(buf);
         return new RulesS2C(epoch, mask, bypass, adventure, allowFocus, assistPermille,
                 countInTicks, leaseTicks, protectionTicks, graceTicks, maxReachHundredths, modeFlags);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onRules(this));
-        ctx.get().setPacketHandled(true);
     }
 }

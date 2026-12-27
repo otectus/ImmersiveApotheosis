@@ -2,7 +2,7 @@ package com.otectus.immersiveapotheosis.mixin;
 
 import com.otectus.immersiveapotheosis.category.ApothicCuriosExclusion;
 import com.otectus.immersiveapotheosis.world.StationHosts;
-import net.minecraftforge.fml.loading.FMLLoader;
+import net.neoforged.fml.loading.FMLLoader;
 import org.objectweb.asm.ClassReader;
 import org.objectweb.asm.tree.AbstractInsnNode;
 import org.objectweb.asm.tree.ClassNode;
@@ -42,7 +42,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String version(String id) {
-        var file = FMLLoader.getLoadingModList().getModFileById(id);
+        var modList = FMLLoader.getLoadingModList();
+        if (modList == null) return "";
+        var file = modList.getModFileById(id);
         if (file == null) return "";
         return file.getMods().stream().filter(mod -> id.equals(mod.getModId()))
                 .map(mod -> mod.getVersion().toString()).findFirst().orElse("");

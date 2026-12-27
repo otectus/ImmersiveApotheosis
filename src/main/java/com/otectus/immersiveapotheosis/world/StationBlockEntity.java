@@ -1,10 +1,13 @@
 package com.otectus.immersiveapotheosis.world;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientGamePacketListener;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -12,7 +15,7 @@ import javax.annotation.Nullable;
 
 /**
  * No-tick BlockEntity attached to Gem Cutting Table and vanilla Smithing Table.
- * Persists station data strictly in ForgeData under {@link StationRecord#NBT_KEY}, exposes no item capability,
+ * Persists station data strictly in NeoForgeData under {@link StationRecord#NBT_KEY}, exposes no item capability,
  * and never leaks private station state into update tags or creative pick-block items.
  */
 public class StationBlockEntity extends BlockEntity {
@@ -22,7 +25,7 @@ public class StationBlockEntity extends BlockEntity {
     }
 
     @Override
-    public CompoundTag getUpdateTag() {
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         return new CompoundTag();
     }
 
@@ -33,24 +36,34 @@ public class StationBlockEntity extends BlockEntity {
     }
 
     @Override
-    public void saveToItem(ItemStack stack) {
-        super.saveToItem(stack);
+    public void saveToItem(ItemStack stack, HolderLookup.Provider registries) {
+        super.saveToItem(stack, registries);
         stripStationFromItem(stack);
     }
 
-    /** Strips private station records from any BlockEntityTag copied onto an item (e.g. creative Ctrl+PickBlock). */
+    /** Strips private station records from any BlockEntityData component copied onto an item (e.g. creative Ctrl+PickBlock). */
     public static void stripStationFromItem(ItemStack stack) {
-        CompoundTag root = stack.getTag();
-        if (root == null || !root.contains("BlockEntityTag", CompoundTag.TAG_COMPOUND)) return;
-        CompoundTag beTag = root.getCompound("BlockEntityTag");
-        if (!beTag.contains("ForgeData", CompoundTag.TAG_COMPOUND)) return;
-        CompoundTag forgeData = beTag.getCompound("ForgeData");
-        if (!forgeData.contains(StationRecord.NBT_KEY)) return;
-        forgeData.remove(StationRecord.NBT_KEY);
-        if (forgeData.isEmpty()) beTag.remove("ForgeData");
-        if (beTag.size() == 1 && beTag.contains("id")) {
-            root.remove("BlockEntityTag");
-            if (root.isEmpty()) stack.setTag(null);
+        CustomData custom = stack.get(DataComponents.BLOCK_ENTITY_DATA);
+        if (custom == null) return;
+        CompoundTag beTag = custom.copyTag();
+        boolean changed = false;
+        for (String dataKey : new String[] { "NeoForgeData", "ForgeData" }) {
+            if (beTag.contains(dataKey, CompoundTag.TAG_COMPOUND)) {
+                CompoundTag persistent = beTag.getCompound(dataKey);
+                if (persistent.contains(StationRecord.NBT_KEY)) {
+                    persistent.remove(StationRecord.NBT_KEY);
+                    changed = true;
+                    if (persistent.isEmpty()) {
+                        beTag.remove(dataKey);
+                    }
+                }
+            }
+        }
+        if (!changed) return;
+        if (beTag.isEmpty() || (beTag.size() == 1 && beTag.contains("id"))) {
+            stack.remove(DataComponents.BLOCK_ENTITY_DATA);
+        } else {
+            stack.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(beTag));
         }
     }
 }

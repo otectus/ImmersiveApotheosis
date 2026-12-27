@@ -1,7 +1,7 @@
 package com.otectus.immersiveapotheosis.config;
 
 import com.otectus.immersiveapotheosis.world.StationKind;
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -11,78 +11,78 @@ import java.util.concurrent.ConcurrentHashMap;
  * Every read goes through a helper that falls back to the default while no world is loaded and guards against non-finite doubles.
  */
 public final class ServerConfig {
-    public static final ForgeConfigSpec SPEC;
+    public static final ModConfigSpec SPEC;
 
     public enum TriState { INHERIT, ON, OFF }
     public enum ReforgeFailureCost { DUST_AND_LEVELS, FULL, NONE }
     public enum CuttingFailureCost { BOTH, DUST, MATERIALS, NONE }
 
     // sockets
-    public static final ForgeConfigSpec.BooleanValue SOCKET_FLOORS;
-    public static final ForgeConfigSpec.IntValue FINE_SOCKET_FLOOR;
-    public static final ForgeConfigSpec.IntValue MASTERWORK_SOCKET_FLOOR;
-    public static final ForgeConfigSpec.BooleanValue SOCKETS_FROM_SMITHING;
-    public static final ForgeConfigSpec.BooleanValue SOCKETS_FROM_TANNING;
-    public static final ForgeConfigSpec.BooleanValue SOCKETS_FROM_JEWELRY;
+    public static final ModConfigSpec.BooleanValue SOCKET_FLOORS;
+    public static final ModConfigSpec.IntValue FINE_SOCKET_FLOOR;
+    public static final ModConfigSpec.IntValue MASTERWORK_SOCKET_FLOOR;
+    public static final ModConfigSpec.BooleanValue SOCKETS_FROM_SMITHING;
+    public static final ModConfigSpec.BooleanValue SOCKETS_FROM_TANNING;
+    public static final ModConfigSpec.BooleanValue SOCKETS_FROM_JEWELRY;
 
     // smithing & tanning
-    public static final ForgeConfigSpec.BooleanValue REFUSE_SOCKETED_MELTING;
-    public static final ForgeConfigSpec.BooleanValue BINDING_LEATHER_SALVAGE;
+    public static final ModConfigSpec.BooleanValue REFUSE_SOCKETED_MELTING;
+    public static final ModConfigSpec.BooleanValue BINDING_LEATHER_SALVAGE;
 
     // jewelry
-    public static final ForgeConfigSpec.BooleanValue JEWELRY_ENABLED;
-    public static final ForgeConfigSpec.BooleanValue JEWELRY_RINGS;
-    public static final ForgeConfigSpec.BooleanValue JEWELRY_AMULETS;
-    public static final ForgeConfigSpec.BooleanValue JEWELRY_BRACELETS;
-    public static final ForgeConfigSpec.BooleanValue JEWELRY_CIRCLETS;
-    public static final ForgeConfigSpec.ConfigValue<String> JEWELRY_MAX_RARITY;
-    public static final ForgeConfigSpec.DoubleValue JEWELRY_AFFIX_VALUE_MULTIPLIER;
-    public static final ForgeConfigSpec.DoubleValue JEWELRY_GEM_VALUE_MULTIPLIER;
-    public static final ForgeConfigSpec.IntValue JEWELRY_MAX_SOCKETS;
-    public static final ForgeConfigSpec.IntValue JEWELRY_MAX_ACTIVE_AFFIXES;
+    public static final ModConfigSpec.BooleanValue JEWELRY_ENABLED;
+    public static final ModConfigSpec.BooleanValue JEWELRY_RINGS;
+    public static final ModConfigSpec.BooleanValue JEWELRY_AMULETS;
+    public static final ModConfigSpec.BooleanValue JEWELRY_BRACELETS;
+    public static final ModConfigSpec.BooleanValue JEWELRY_CIRCLETS;
+    public static final ModConfigSpec.ConfigValue<String> JEWELRY_MAX_RARITY;
+    public static final ModConfigSpec.DoubleValue JEWELRY_AFFIX_VALUE_MULTIPLIER;
+    public static final ModConfigSpec.DoubleValue JEWELRY_GEM_VALUE_MULTIPLIER;
+    public static final ModConfigSpec.IntValue JEWELRY_MAX_SOCKETS;
+    public static final ModConfigSpec.IntValue JEWELRY_MAX_ACTIVE_AFFIXES;
 
     // stations switches
-    public static final ForgeConfigSpec.BooleanValue PERFORMED_SALVAGING;
-    public static final ForgeConfigSpec.BooleanValue PERFORMED_SOCKETING;
-    public static final ForgeConfigSpec.BooleanValue PERFORMED_GEM_CUTTING;
-    public static final ForgeConfigSpec.BooleanValue PERFORMED_REFORGING;
-    public static final ForgeConfigSpec.EnumValue<TriState> PERFORMED_SIMPLE_REFORGING;
-    public static final ForgeConfigSpec.BooleanValue PERFORMED_AUGMENTING;
-    public static final ForgeConfigSpec.EnumValue<TriState> PERFORMED_SIGILS;
+    public static final ModConfigSpec.BooleanValue PERFORMED_SALVAGING;
+    public static final ModConfigSpec.BooleanValue PERFORMED_SOCKETING;
+    public static final ModConfigSpec.BooleanValue PERFORMED_GEM_CUTTING;
+    public static final ModConfigSpec.BooleanValue PERFORMED_REFORGING;
+    public static final ModConfigSpec.EnumValue<TriState> PERFORMED_SIMPLE_REFORGING;
+    public static final ModConfigSpec.BooleanValue PERFORMED_AUGMENTING;
+    public static final ModConfigSpec.EnumValue<TriState> PERFORMED_SIGILS;
 
     // stations eligibility & timing
-    public static final ForgeConfigSpec.BooleanValue CREATIVE_BYPASS;
-    public static final ForgeConfigSpec.BooleanValue ALLOW_PERMISSION_BYPASS;
-    public static final ForgeConfigSpec.DoubleValue TIMING_WINDOW_MULTIPLIER;
-    public static final ForgeConfigSpec.IntValue SESSION_GRACE_SECONDS;
-    public static final ForgeConfigSpec.BooleanValue ALLOW_FOCUS;
-    public static final ForgeConfigSpec.BooleanValue ALLOW_TOGGLE_HOLD;
-    public static final ForgeConfigSpec.DoubleValue MAX_REACH;
-    public static final ForgeConfigSpec.IntValue COUNT_IN_TICKS;
-    public static final ForgeConfigSpec.IntValue IDLE_SECONDS;
-    public static final ForgeConfigSpec.IntValue OWNER_PROTECTION_SECONDS;
-    public static final ForgeConfigSpec.BooleanValue ALLOW_OUTPUT_EXTRACTION;
+    public static final ModConfigSpec.BooleanValue CREATIVE_BYPASS;
+    public static final ModConfigSpec.BooleanValue ALLOW_PERMISSION_BYPASS;
+    public static final ModConfigSpec.DoubleValue TIMING_WINDOW_MULTIPLIER;
+    public static final ModConfigSpec.IntValue SESSION_GRACE_SECONDS;
+    public static final ModConfigSpec.BooleanValue ALLOW_FOCUS;
+    public static final ModConfigSpec.BooleanValue ALLOW_TOGGLE_HOLD;
+    public static final ModConfigSpec.DoubleValue MAX_REACH;
+    public static final ModConfigSpec.IntValue COUNT_IN_TICKS;
+    public static final ModConfigSpec.IntValue IDLE_SECONDS;
+    public static final ModConfigSpec.IntValue OWNER_PROTECTION_SECONDS;
+    public static final ModConfigSpec.BooleanValue ALLOW_OUTPUT_EXTRACTION;
 
     // stations economy
-    public static final ForgeConfigSpec.IntValue SALVAGE_MIN_OUTPUTS;
-    public static final ForgeConfigSpec.BooleanValue SHORT_SALVAGE;
-    public static final ForgeConfigSpec.DoubleValue REFORGE_FRAYED_RETENTION;
-    public static final ForgeConfigSpec.DoubleValue REFORGE_WEAK_RETENTION;
-    public static final ForgeConfigSpec.EnumValue<ReforgeFailureCost> REFORGE_FAILURE_COST;
-    public static final ForgeConfigSpec.EnumValue<CuttingFailureCost> CUTTING_FAILURE_COST;
-    public static final ForgeConfigSpec.DoubleValue CUTTING_PERFECT_DUST_REFUND;
-    public static final ForgeConfigSpec.IntValue SOCKETING_FAILURE_DURABILITY;
+    public static final ModConfigSpec.IntValue SALVAGE_MIN_OUTPUTS;
+    public static final ModConfigSpec.BooleanValue SHORT_SALVAGE;
+    public static final ModConfigSpec.DoubleValue REFORGE_FRAYED_RETENTION;
+    public static final ModConfigSpec.DoubleValue REFORGE_WEAK_RETENTION;
+    public static final ModConfigSpec.EnumValue<ReforgeFailureCost> REFORGE_FAILURE_COST;
+    public static final ModConfigSpec.EnumValue<CuttingFailureCost> CUTTING_FAILURE_COST;
+    public static final ModConfigSpec.DoubleValue CUTTING_PERFECT_DUST_REFUND;
+    public static final ModConfigSpec.IntValue SOCKETING_FAILURE_DURABILITY;
 
     // per-station difficulty tolerances
-    public static final ForgeConfigSpec.DoubleValue DIFF_SIMPLE_REFORGING;
-    public static final ForgeConfigSpec.DoubleValue DIFF_REFORGING;
-    public static final ForgeConfigSpec.DoubleValue DIFF_SALVAGING;
-    public static final ForgeConfigSpec.DoubleValue DIFF_GEM_CUTTING;
-    public static final ForgeConfigSpec.DoubleValue DIFF_AUGMENTING;
-    public static final ForgeConfigSpec.DoubleValue DIFF_SOCKETING;
+    public static final ModConfigSpec.DoubleValue DIFF_SIMPLE_REFORGING;
+    public static final ModConfigSpec.DoubleValue DIFF_REFORGING;
+    public static final ModConfigSpec.DoubleValue DIFF_SALVAGING;
+    public static final ModConfigSpec.DoubleValue DIFF_GEM_CUTTING;
+    public static final ModConfigSpec.DoubleValue DIFF_AUGMENTING;
+    public static final ModConfigSpec.DoubleValue DIFF_SOCKETING;
 
     static {
-        ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        ModConfigSpec.Builder b = new ModConfigSpec.Builder();
 
         b.comment("Master craftsmanship leaves room for gems: player-made Fine and Masterwork work always has at least",
                 "this many sockets. A floor, never a bonus: reforging and Sigils of Socketing still work as usual, and",
@@ -199,13 +199,13 @@ public final class ServerConfig {
     }
 
     /** In-memory runtime overrides used by automated tests so config-policy tests never race NightConfig's file watcher. */
-    private static final Map<ForgeConfigSpec.ConfigValue<?>, Object> TEST_OVERRIDES = new ConcurrentHashMap<>();
+    private static final Map<ModConfigSpec.ConfigValue<?>, Object> TEST_OVERRIDES = new ConcurrentHashMap<>();
 
-    public static <T> void setTestOverride(ForgeConfigSpec.ConfigValue<T> key, T value) {
+    public static <T> void setTestOverride(ModConfigSpec.ConfigValue<T> key, T value) {
         TEST_OVERRIDES.put(key, value);
     }
 
-    public static void clearTestOverride(ForgeConfigSpec.ConfigValue<?> key) {
+    public static void clearTestOverride(ModConfigSpec.ConfigValue<?> key) {
         TEST_OVERRIDES.remove(key);
     }
 
@@ -213,32 +213,32 @@ public final class ServerConfig {
         TEST_OVERRIDES.clear();
     }
 
-    public static boolean get(ForgeConfigSpec.BooleanValue value) {
+    public static boolean get(ModConfigSpec.BooleanValue value) {
         Object ov = TEST_OVERRIDES.get(value);
         if (ov instanceof Boolean b) return b;
         return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static int get(ForgeConfigSpec.IntValue value) {
+    public static int get(ModConfigSpec.IntValue value) {
         Object ov = TEST_OVERRIDES.get(value);
         if (ov instanceof Integer i) return i;
         return SPEC.isLoaded() ? value.get() : value.getDefault();
     }
 
-    public static double get(ForgeConfigSpec.DoubleValue value) {
+    public static double get(ModConfigSpec.DoubleValue value) {
         Object ov = TEST_OVERRIDES.get(value);
         double v = ov instanceof Double d ? d : (SPEC.isLoaded() ? value.get() : value.getDefault());
         return Double.isFinite(v) ? v : value.getDefault();
     }
 
-    public static String get(ForgeConfigSpec.ConfigValue<String> value) {
+    public static String get(ModConfigSpec.ConfigValue<String> value) {
         Object ov = TEST_OVERRIDES.get(value);
         String v = ov instanceof String s ? s : (SPEC.isLoaded() ? value.get() : value.getDefault());
         return v != null ? v : value.getDefault();
     }
 
     @SuppressWarnings("unchecked")
-    public static <T extends Enum<T>> T get(ForgeConfigSpec.EnumValue<T> value) {
+    public static <T extends Enum<T>> T get(ModConfigSpec.EnumValue<T> value) {
         Object ov = TEST_OVERRIDES.get(value);
         if (ov != null) return (T) ov;
         T v = SPEC.isLoaded() ? value.get() : value.getDefault();

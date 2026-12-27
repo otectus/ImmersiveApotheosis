@@ -2,17 +2,17 @@ package com.otectus.immersiveapotheosis.category;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.config.ServerConfig;
-import dev.shadowsoffire.apotheosis.adventure.event.GetItemSocketsEvent;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import dev.shadowsoffire.apotheosis.event.GetItemSocketsEvent;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Item-level rules for jewelry in Apotheosis: enforces the effective socket cap.
- * Proxy {@code EquipmentSlot.LEGS} modifiers from Apotheosis are scoped out cleanly via {@code JewelryModifierMixin}
- * rather than clearing all mods' LEGS modifiers (§4.1 / D13).
+ * Proxy {@code ALObjects.EquipmentSlotGroups.LEGS} modifiers from Apotheosis are scoped out cleanly via
+ * {@code JewelryModifierMixin} rather than clearing all mods' LEGS modifiers (§4.1 / D13).
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class JewelryRules {
 
     /** After every other listener (the craft floors included): jewelry never exceeds its socket cap. Idempotent. */

@@ -3,9 +3,9 @@ package com.otectus.immersiveapotheosis.test;
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * The sister-mod bridges on a real server with Apotheosis. A test whose sister mod is absent (-PnoSmithing,

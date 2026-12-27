@@ -7,17 +7,16 @@ import com.otectus.immersiveapotheosis.network.RulesS2C;
 import com.otectus.immersiveapotheosis.network.StationViewS2C;
 import com.otectus.immersiveapotheosis.network.StationWire;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.Collection;
@@ -38,6 +37,7 @@ public final class StationCache {
     public record AnchoredVerdict(ResolvedS2C resolved, StationRecord.Op op, OwnerViewS2C before, long receivedMs) {}
 
     private static volatile RulesS2C rules = defaultRules();
+    private static volatile boolean rulesSynced;
     private static final Map<Key, StationViewS2C> PUBLIC_VIEWS = new ConcurrentHashMap<>();
     private static final Map<Key, Long> LAST_SEQUENCES = new ConcurrentHashMap<>();
     @Nullable private static volatile OwnerViewS2C ownerView;
@@ -51,9 +51,12 @@ public final class StationCache {
 
     public static RulesS2C rules() { return rules; }
 
+    public static boolean hasSyncedRules() { return rulesSynced; }
+
     public static void putRules(RulesS2C next) {
         if (next.epoch() < rules.epoch()) return;
         rules = next;
+        rulesSynced = true;
     }
 
     public static void putPublicView(StationViewS2C view) {
@@ -189,7 +192,23 @@ public final class StationCache {
         ownerView = null;
         anchoredVerdict = null;
         SEEN_VERDICT_TX.clear();
+        StationScene.clearObserverState();
         rules = defaultRules();
+        rulesSynced = false;
+    }
+
+    /** Resolves an Apotheosis 8.x {@link Purity} encoded as {@code apotheosis:purity/<name>}, or null. */
+    @Nullable
+    public static Purity parsePurity(@Nullable ResourceLocation id) {
+        if (id == null) return null;
+        String path = id.getPath();
+        if (path.startsWith("purity/")) {
+            path = path.substring("purity/".length());
+        }
+        for (Purity p : Purity.values()) {
+            if (p.getSerializedName().equals(path)) return p;
+        }
+        return null;
     }
 
     /**
@@ -200,17 +219,18 @@ public final class StationCache {
         if (role.model() == StationWire.VisibleRole.MODEL_GEM && role.gem() != null && role.rarity() != null) {
             try {
                 Gem gem = GemRegistry.INSTANCE.getValue(role.gem());
-                LootRarity rarity = RarityRegistry.INSTANCE.getValue(role.rarity());
-                if (gem != null && rarity != null) {
-                    ItemStack g = GemRegistry.createGemStack(gem, rarity);
+                Purity purity = parsePurity(role.rarity());
+                if (gem != null && purity != null) {
+                    ItemStack g = GemRegistry.createGemStack(gem, purity);
                     g.setCount(Math.max(1, Math.min(64, role.count())));
                     return g;
                 }
             } catch (Throwable ignored) {}
         }
-        Item item = ForgeRegistries.ITEMS.getValue(role.item());
+        Item item = BuiltInRegistries.ITEM.containsKey(role.item()) ? BuiltInRegistries.ITEM.get(role.item()) : null;
         if (item == null || item == Items.AIR) return ItemStack.EMPTY;
-        ItemStack stack = new ItemStack(item, Math.max(1, Math.min(Math.max(1, item.getMaxStackSize()), role.count())));
+        ItemStack stack = new ItemStack(item);
+        stack.setCount(Math.max(1, Math.min(Math.max(1, stack.getMaxStackSize()), role.count())));
         if (role.damagePermille() > 0 && stack.isDamageableItem() && stack.getMaxDamage() > 0) {
             int dmg = (int) Math.round(role.damagePermille() * stack.getMaxDamage() / 1000.0);
             stack.setDamageValue(Math.max(0, Math.min(stack.getMaxDamage() - 1, dmg)));

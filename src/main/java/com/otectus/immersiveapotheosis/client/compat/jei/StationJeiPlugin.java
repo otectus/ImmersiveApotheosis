@@ -2,8 +2,8 @@ package com.otectus.immersiveapotheosis.client.compat.jei;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.world.StationKind;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.socket.AddSocketsRecipe;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.socket.AddSocketsRecipe;
 import mezz.jei.api.IModPlugin;
 import mezz.jei.api.JeiPlugin;
 import mezz.jei.api.registration.IRecipeCatalystRegistration;
@@ -14,6 +14,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.item.crafting.SmithingRecipe;
 import net.minecraft.world.level.block.Blocks;
@@ -49,39 +50,39 @@ public final class StationJeiPlugin implements IModPlugin {
 
         List<StationGuidePage> pages = new ArrayList<>();
         pages.add(page(StationKind.SIMPLE_REFORGING, false,
-                new ItemStack(Adventure.Blocks.SIMPLE_REFORGING_TABLE.get()),
-                List.of(new ItemStack(Items.IRON_SWORD), new ItemStack(Adventure.Items.COMMON_MATERIAL.get()),
-                        new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get()))));
+                new ItemStack(Apoth.Blocks.SIMPLE_REFORGING_TABLE.value()),
+                List.of(new ItemStack(Items.IRON_SWORD), new ItemStack(Apoth.Items.MYSTERIOUS_SCRAP_METAL.value()),
+                        new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value()))));
 
         pages.add(page(StationKind.REFORGING, false,
-                new ItemStack(Adventure.Blocks.REFORGING_TABLE.get()),
+                new ItemStack(Apoth.Blocks.REFORGING_TABLE.value()),
                 List.of(new ItemStack(Items.DIAMOND_SWORD),
-                        new ItemStack(Adventure.Items.RARE_MATERIAL.get()),
-                        new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get()))));
+                        new ItemStack(Apoth.Items.LUMINOUS_CRYSTAL_SHARD.value()),
+                        new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value()))));
 
         pages.add(page(StationKind.SALVAGING, false,
-                new ItemStack(Adventure.Blocks.SALVAGING_TABLE.get()),
-                List.of(new ItemStack(Adventure.Items.GEM.get()))));
+                new ItemStack(Apoth.Blocks.SALVAGING_TABLE.value()),
+                List.of(new ItemStack(Apoth.Items.GEM.value()))));
 
         pages.add(page(StationKind.GEM_CUTTING, false,
-                new ItemStack(Adventure.Blocks.GEM_CUTTING_TABLE.get()),
-                List.of(new ItemStack(Adventure.Items.GEM.get()), new ItemStack(Adventure.Items.GEM.get()),
-                        new ItemStack(Adventure.Items.GEM_DUST.get()),
-                        new ItemStack(Adventure.Items.RARE_MATERIAL.get()))));
+                new ItemStack(Apoth.Blocks.GEM_CUTTING_TABLE.value()),
+                List.of(new ItemStack(Apoth.Items.GEM.value()), new ItemStack(Apoth.Items.GEM.value()),
+                        new ItemStack(Apoth.Items.GEM_DUST.value()),
+                        new ItemStack(Apoth.Items.LUMINOUS_CRYSTAL_SHARD.value()))));
 
         pages.add(page(StationKind.AUGMENTING, false,
-                new ItemStack(Adventure.Blocks.AUGMENTING_TABLE.get()),
-                List.of(new ItemStack(Items.NETHERITE_SWORD), new ItemStack(Adventure.Items.SIGIL_OF_ENHANCEMENT.get()))));
+                new ItemStack(Apoth.Blocks.AUGMENTING_TABLE.value()),
+                List.of(new ItemStack(Items.NETHERITE_SWORD), new ItemStack(Apoth.Items.SIGIL_OF_ENHANCEMENT.value()))));
 
         pages.add(page(StationKind.SOCKETING, false,
                 new ItemStack(Blocks.SMITHING_TABLE),
-                List.of(new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Adventure.Items.GEM.get()))));
+                List.of(new ItemStack(Items.DIAMOND_SWORD), new ItemStack(Apoth.Items.GEM.value()))));
 
         // Sigils & live pack AddSocketsRecipe subpage on Smithing Table (§4.3).
         List<ItemStack> sigilInputs = new ArrayList<>();
-        sigilInputs.add(new ItemStack(Adventure.Items.SIGIL_OF_SOCKETING.get()));
-        sigilInputs.add(new ItemStack(Adventure.Items.SIGIL_OF_WITHDRAWAL.get()));
-        sigilInputs.add(new ItemStack(Adventure.Items.SIGIL_OF_UNNAMING.get()));
+        sigilInputs.add(new ItemStack(Apoth.Items.SIGIL_OF_SOCKETING.value()));
+        sigilInputs.add(new ItemStack(Apoth.Items.SIGIL_OF_WITHDRAWAL.value()));
+        sigilInputs.add(new ItemStack(Apoth.Items.SIGIL_OF_UNNAMING.value()));
         for (ItemStack extra : liveAddSocketIngredients()) {
             if (sigilInputs.size() >= 6) break;
             boolean dup = sigilInputs.stream().anyMatch(s -> ItemStack.isSameItem(s, extra));
@@ -106,11 +107,11 @@ public final class StationJeiPlugin implements IModPlugin {
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         if (!ImmersiveApotheosis.adventureEnabled()) return;
         registration.addRecipeCatalysts(StationGuideCategory.TYPE,
-                new ItemStack(Adventure.Blocks.SIMPLE_REFORGING_TABLE.get()),
-                new ItemStack(Adventure.Blocks.REFORGING_TABLE.get()),
-                new ItemStack(Adventure.Blocks.SALVAGING_TABLE.get()),
-                new ItemStack(Adventure.Blocks.GEM_CUTTING_TABLE.get()),
-                new ItemStack(Adventure.Blocks.AUGMENTING_TABLE.get()),
+                new ItemStack(Apoth.Blocks.SIMPLE_REFORGING_TABLE.value()),
+                new ItemStack(Apoth.Blocks.REFORGING_TABLE.value()),
+                new ItemStack(Apoth.Blocks.SALVAGING_TABLE.value()),
+                new ItemStack(Apoth.Blocks.GEM_CUTTING_TABLE.value()),
+                new ItemStack(Apoth.Blocks.AUGMENTING_TABLE.value()),
                 new ItemStack(Blocks.SMITHING_TABLE));
     }
 
@@ -132,8 +133,8 @@ public final class StationJeiPlugin implements IModPlugin {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return List.of();
         Set<ItemStack> found = new LinkedHashSet<>();
-        for (SmithingRecipe recipe : mc.level.getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
-            if (recipe instanceof AddSocketsRecipe add) {
+        for (RecipeHolder<SmithingRecipe> holder : mc.level.getRecipeManager().getAllRecipesFor(RecipeType.SMITHING)) {
+            if (holder.value() instanceof AddSocketsRecipe add) {
                 for (ItemStack s : add.getInput().getItems()) {
                     if (!s.isEmpty()) found.add(s.copy());
                 }

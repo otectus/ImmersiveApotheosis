@@ -17,9 +17,11 @@ import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
+import dev.shadowsoffire.apotheosis.socket.gem.UnsocketedGem;
 import io.netty.buffer.Unpooled;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTest;
@@ -27,9 +29,9 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -48,12 +50,12 @@ public final class SessionGameTests {
         h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
 
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                 .findFirst().orElseThrow();
-        TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false);
-        TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false);
-        TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Adventure.Items.GEM_DUST.get(), 10), true);
-        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.COMMON_MATERIAL.get(), 4), true);
+        TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, Purity.CRACKED), false);
+        TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, Purity.CRACKED), false);
+        TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 10), true);
+        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("common"), 4), true);
 
         TestSupport.clearSent(p);
         TestSupport.clickEmpty(h, p, local, StationRecord.Role.SEAL, 0, false);
@@ -85,14 +87,14 @@ public final class SessionGameTests {
         h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
 
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CHIPPED.ordinal())
                 .findFirst().orElseThrow();
-        TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false);
-        TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, TestSupport.rarity("common")), false);
-        TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Adventure.Items.GEM_DUST.get(), 10), true);
-        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.COMMON_MATERIAL.get(), 4), true);
+        TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, GemRegistry.createGemStack(gem, Purity.CHIPPED), false);
+        TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, GemRegistry.createGemStack(gem, Purity.CHIPPED), false);
+        TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 10), true);
+        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("uncommon"), 4), true);
 
-        int expectedDustCost = dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingMenu.getDustCost(TestSupport.rarity("common"));
+        int expectedDustCost = 3; // data/apotheosis/recipe/gem_cutting/chipped.json left cost = 3 gem_dust
         TestSupport.armAndBind(h, p, local, start -> {
             StationController.interruptPlayer(h.getLevel().getServer(), p.getUUID(), StationReason.INTERRUPTED);
             StationHost host = StationHosts.resolveExisting(h.getLevel(), h.absolutePos(local)).orElseThrow();
@@ -115,7 +117,7 @@ public final class SessionGameTests {
     @GameTest(template = "empty")
     public static void protocol33InputCodecRejectsInvalidPayloads(GameTestHelper h) {
         StationWire.Header validHeader = new StationWire.Header(
-                new StationWire.HostRef(new ResourceLocation("minecraft", "overworld"), BlockPos.ZERO, UUID.randomUUID()),
+                new StationWire.HostRef(ResourceLocation.withDefaultNamespace("overworld"), BlockPos.ZERO, UUID.randomUUID()),
                 UUID.randomUUID(), 1L, 1L);
 
         // Oversized batch (11 > MAX_FRAMES=10) and empty batch (0) and out-of-range coords/actions must reject!
@@ -156,7 +158,7 @@ public final class SessionGameTests {
     @GameTest(template = "empty")
     public static void protocol33StartPacketRoundTrips(GameTestHelper h) {
         StationWire.Header header = new StationWire.Header(
-                new StationWire.HostRef(new ResourceLocation("minecraft", "overworld"), new BlockPos(1, 2, 3), UUID.randomUUID()),
+                new StationWire.HostRef(ResourceLocation.withDefaultNamespace("overworld"), new BlockPos(1, 2, 3), UUID.randomUUID()),
                 UUID.randomUUID(), 4L, 2L);
         StartS2C orig = new StartS2C(header, UUID.randomUUID(), StationKind.AUGMENTING, StationRecord.Op.REROLL,
                 3, 123456789L, 1.25, 500L, 3000, 20, StartS2C.VARIANT_FULL);
@@ -177,7 +179,7 @@ public final class SessionGameTests {
     @GameTest(template = "empty", timeoutTicks = 240)
     public static void cutPoliciesFreezeAtCommitAndCreativeBypassStillRequiresConfirmation(GameTestHelper h) {
         Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                .filter(g -> g.getMinRarity().ordinal() <= 1 && g.getMaxRarity().ordinal() >= 2)
+                .filter(g -> g.getMinPurity().ordinal() <= Purity.CHIPPED.ordinal())
                 .findFirst().orElseThrow();
         var modes = ServerConfig.CuttingFailureCost.values();
         List<Runnable> confirmations = new java.util.ArrayList<>();
@@ -189,13 +191,13 @@ public final class SessionGameTests {
             FakePlayer p = TestSupport.player(h, "Cut" + i, i - 1.5, 0, 1.6);
             p.getAbilities().instabuild = bypass;
             h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
-            ItemStack stone = GemRegistry.createGemStack(gem, TestSupport.rarity("uncommon"));
+            ItemStack stone = GemRegistry.createGemStack(gem, Purity.CHIPPED);
             TestSupport.useRole(h, p, local, StationRecord.Role.GEM, 0, stone.copy(), false);
             TestSupport.useRole(h, p, local, StationRecord.Role.TWIN, 0, stone.copy(), false);
             TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0,
-                    new ItemStack(Adventure.Items.GEM_DUST.get(), 3), true);
+                    new ItemStack(Apoth.Items.GEM_DUST.value(), 3), true);
             TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0,
-                    new ItemStack(Adventure.Items.UNCOMMON_MATERIAL.get(), 4), true);
+                    new ItemStack(TestSupport.material("uncommon"), 4), true);
             TestSupport.clickEmpty(h, p, local, StationRecord.Role.SEAL, 0, false);
             OwnerViewS2C armed = TestSupport.last(p, OwnerViewS2C.class);
             h.assertTrue(armed.phase() == StationRecord.Phase.ARMING, "Must arm before confirming " + i);
@@ -254,6 +256,6 @@ public final class SessionGameTests {
 
     private static int gemRarity(StationRecord r) {
         ItemStack gem = r.findRole(StationRecord.Role.TRAY, 0).orElseThrow().stack();
-        return dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance.unsocketed(gem).rarity().get().ordinal();
+        return UnsocketedGem.of(gem).purity().ordinal();
     }
 }

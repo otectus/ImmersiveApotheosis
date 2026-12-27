@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[47,)"
+loaderVersion="${loader_version_range}"
 license="${mod_license}"
 
 [[mods]]
@@ -13,7 +13,7 @@ Test-only agent. Inert unless -Dimmersive_apotheosis.smoketest.output is set. Ne
 
 [[dependencies.immersive_apotheosis_smoketest]]
     modId="immersive_apotheosis"
-    mandatory=true
+    type="required"
     versionRange="[${mod_version},)"
     ordering="AFTER"
     side="BOTH"

@@ -3,8 +3,8 @@ package com.otectus.immersiveapotheosis.test;
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * End-to-end hands-on station GameTests across all six 1.2.0 station families (§7.3).
@@ -68,6 +68,11 @@ public final class StationGameTests {
     @GameTest(template = "empty", timeoutTicks = 400)
     public static void failedCutKeepsBothGems(GameTestHelper h) {
         StationChecks.cut(h, false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = RUN)
+    public static void purityUpgradeAcceptsLowerTierMaterialAlternative(GameTestHelper h) {
+        StationChecks.cutLowerTierMaterial(h);
     }
 
     @GameTest(template = "empty", timeoutTicks = RUN)

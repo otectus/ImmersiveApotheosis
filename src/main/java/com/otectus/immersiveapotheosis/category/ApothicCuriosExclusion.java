@@ -1,6 +1,6 @@
 package com.otectus.immersiveapotheosis.category;
 
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 /**
  * ApothicCurios runs the hook affixes (on hit, when hurt, on block break, on arrows) of every equipped curio,

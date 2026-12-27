@@ -29,10 +29,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
 
 import java.util.Locale;
 import java.util.Map;
@@ -47,7 +47,7 @@ import java.util.Optional;
  * </ul>
  * Never force-loads chunks, exposes raw item NBT or loot seeds, grants arbitrary items, or auto-releases quarantined faults.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class ReportCommand {
     private static final String KEY = "command.immersive_apotheosis.report.";
     private static final String INSPECT_KEY = "command.immersive_apotheosis.inspect.";

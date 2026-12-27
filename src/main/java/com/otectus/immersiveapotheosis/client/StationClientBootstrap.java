@@ -7,15 +7,15 @@ import com.otectus.immersiveapotheosis.client.scene.ReforgeScene;
 import com.otectus.immersiveapotheosis.client.scene.SalvageScene;
 import com.otectus.immersiveapotheosis.client.scene.SocketScene;
 import com.otectus.immersiveapotheosis.world.StationKind;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 
 /**
  * Client-only scene registration for all six hands-on stations.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID, value = Dist.CLIENT)
 public final class StationClientBootstrap {
 
     @SubscribeEvent

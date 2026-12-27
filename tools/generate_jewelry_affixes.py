@@ -19,59 +19,69 @@ import pathlib
 import sys
 import zipfile
 
-PINNED_APOTHEOSIS_ID = 'tT3CLYvK'
-PINNED_APOTHEOSIS_SHA1 = 'e508c4724a24f0c80836818fcdd3df6424b1fc40'
+PINNED_APOTHEOSIS_ID = 'HmPKjBaR'
+PINNED_APOTHEOSIS_SHA1 = 'ae3e3506ab7a4de8e3e8a01c93f5a28f7aa71b88'
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / 'src/main/resources'
 OUT = RES / 'data/immersive_apotheosis/affixes/jewelry'
 LANG = RES / 'assets/immersive_apotheosis/lang/en_us.json'
 MOD = 'immersive_apotheosis'
-RARITIES = ['common', 'uncommon', 'rare', 'epic', 'mythic', 'ancient']
+RARITIES = [
+    'apotheosis:common',
+    'apotheosis:uncommon',
+    'apotheosis:rare',
+    'apotheosis:epic',
+    'apotheosis:mythic',
+]
 STAT_TYPES = {'apotheosis:attribute'}
 
-# form -> Apotheosis affix paths (under data/apotheosis/affixes/). Every form has five stats valid from Common, so
+# form -> Apotheosis 8.x affix paths (under data/apotheosis/affixes/), optionally (source, out_name) when the
+# output filename disambiguates a duplicate basename. Every form has at least three stats valid from Common, so
 # every rarity rolls cleanly; abilities use only triggers worn jewelry dispatches (attack, hurt, block break, damage).
 FORMS = {
     'ring': [  # offense
-        'sword/attribute/intricate', 'sword/attribute/lacerating', 'sword/attribute/vampiric', 'sword/attribute/piercing',
-        'breaker/attribute/experienced', 'armor/attribute/fortunate', 'sword/attribute/spellbreaking',
-        'sword/mob_effect/weakening', 'sword/mob_effect/elusive', 'heavy_weapon/mob_effect/bloodletting',
-        'sword/mob_effect/sophisticated'],
+        'melee/attribute/intricate', 'melee/attribute/lacerating', 'melee/attribute/vampiric', 'melee/attribute/piercing',
+        'breaker/attribute/experienced', 'armor/attribute/fortunate', 'weapon/attribute/runebreaking',
+        'melee/mob_effect/weakening', 'melee/mob_effect/elusive', 'melee/mob_effect/bloodletting',
+        'melee/mob_effect/sophisticated', 'melee/executing', 'melee/thunderstruck'],
     'amulet': [  # defense
-        'armor/attribute/blessed', 'armor/attribute/ironforged', 'heavy_weapon/attribute/berserking', 'armor/attribute/windswept',
+        'armor/attribute/blessed', 'armor/attribute/ironforged', 'melee/attribute/berserking', 'armor/attribute/windswept',
         'breaker/attribute/experienced', 'armor/attribute/stalwart', 'armor/attribute/spiritual', 'armor/attribute/steel_touched',
-        'armor/mob_effect/bolstering', 'armor/dmg_reduction/runed', 'armor/dmg_reduction/dwarven', 'armor/dmg_reduction/blast_forged',
+        'armor/mob_effect/bolstering', 'armor/dmg_reduction/runed', 'armor/dmg_reduction/blockading', 'armor/dmg_reduction/blast_forged',
         'armor/mob_effect/revitalizing'],
     'bracelet': [  # dexterity
-        'ranged/attribute/agile', 'ranged/attribute/elven', 'ranged/attribute/streamlined', 'sword/attribute/graceful',
+        'ranged/attribute/agile', 'ranged/attribute/elven', 'ranged/attribute/streamlined', 'melee/attribute/graceful',
         'breaker/attribute/destructive', 'breaker/attribute/lengthy',
-        'armor/mob_effect/nimble', 'sword/mob_effect/elusive', 'breaker/mob_effect/swift', 'breaker/mob_effect/spelunkers',
-        'armor/dmg_reduction/feathery'],
+        'armor/mob_effect/nimble', 'melee/mob_effect/elusive', 'breaker/mob_effect/swift', 'breaker/mob_effect/spelunkers',
+        'armor/dmg_reduction/feathery', 'melee/thunderstruck'],
     'circlet': [  # mind
-        'breaker/attribute/experienced', 'breaker/attribute/lengthy', 'sword/attribute/elongated', 'armor/attribute/blessed',
-        'breaker/attribute/destructive', 'breaker/attribute/lucky', 'armor/attribute/spiritual',
-        'armor/dmg_reduction/runed', 'sword/mob_effect/sophisticated', 'breaker/mob_effect/swift', 'armor/mob_effect/blinding'],
+        'breaker/attribute/experienced', 'breaker/attribute/lengthy', ('melee/attribute/lengthy', 'elongated'), 'armor/attribute/blessed',
+        'breaker/attribute/destructive', 'generic/attribute/lucky', 'armor/attribute/spiritual',
+        'armor/dmg_reduction/runed', 'melee/mob_effect/sophisticated', 'breaker/mob_effect/swift', 'armor/mob_effect/blinding'],
 }
 
 
 def steps(values):
-    """Six rarities from (min, steps, step) triples, common to ancient."""
-    return {r: {'min': m, 'steps': n, 'step': s} for r, (m, n, s) in zip(RARITIES, values)}
+    """Five Apotheosis 8.x rarities from (min, steps, step) triples, common to mythic."""
+    return {
+        r: {'min': m, 'max': round(m + n * s, 6), 'step': s}
+        for r, (m, n, s) in zip(RARITIES, values)
+    }
 
 
-IRONS = {'type': 'forge:mod_loaded', 'modid': 'irons_spellbooks'}
-# Iron's Spellbooks attributes for circlets, at a gear-like scale (spell power +5% at Common to +25% at Ancient).
+IRONS = {'type': 'neoforge:mod_loaded', 'modid': 'irons_spellbooks'}
+# Iron's Spellbooks attributes for circlets, at a gear-like scale (spell power +5% at Common to +20% at Mythic).
 AUTHORED = {
     'circlet': {
-        'arcane': ('Arcane', 'of the Magus', 'irons_spellbooks:spell_power', 'MULTIPLY_BASE',
-                   steps([(0.05, 5, 0.01), (0.06, 5, 0.01), (0.08, 5, 0.01), (0.10, 6, 0.01), (0.12, 8, 0.01), (0.15, 10, 0.01)])),
-        'deep_welled': ('Deep-Welled', 'of the Wellspring', 'irons_spellbooks:max_mana', 'ADDITION',
-                        steps([(25, 5, 5), (35, 5, 5), (50, 5, 5), (60, 6, 5), (75, 8, 5), (100, 10, 5)])),
-        'replenishing': ('Replenishing', 'of Flowing Thought', 'irons_spellbooks:mana_regen', 'MULTIPLY_BASE',
-                         steps([(0.05, 5, 0.01), (0.06, 5, 0.01), (0.08, 5, 0.01), (0.10, 6, 0.01), (0.12, 8, 0.01), (0.15, 10, 0.01)])),
-        'quickened': ('Quickened', 'of the Swift Tongue', 'irons_spellbooks:cooldown_reduction', 'MULTIPLY_BASE',
-                      steps([(0.02, 3, 0.01), (0.03, 3, 0.01), (0.04, 4, 0.01), (0.05, 4, 0.01), (0.06, 5, 0.01), (0.08, 6, 0.01)])),
+        'arcane': ('Arcane', 'of the Magus', 'irons_spellbooks:spell_power', 'add_multiplied_base',
+                   steps([(0.05, 5, 0.01), (0.06, 5, 0.01), (0.08, 5, 0.01), (0.10, 6, 0.01), (0.12, 8, 0.01)])),
+        'deep_welled': ('Deep-Welled', 'of the Wellspring', 'irons_spellbooks:max_mana', 'add_value',
+                        steps([(25, 5, 5), (35, 5, 5), (50, 5, 5), (60, 6, 5), (75, 8, 5)])),
+        'replenishing': ('Replenishing', 'of Flowing Thought', 'irons_spellbooks:mana_regen', 'add_multiplied_base',
+                         steps([(0.05, 5, 0.01), (0.06, 5, 0.01), (0.08, 5, 0.01), (0.10, 6, 0.01), (0.12, 8, 0.01)])),
+        'quickened': ('Quickened', 'of the Swift Tongue', 'irons_spellbooks:cooldown_reduction', 'add_multiplied_base',
+                      steps([(0.02, 3, 0.01), (0.03, 3, 0.01), (0.04, 4, 0.01), (0.05, 4, 0.01), (0.06, 5, 0.01)])),
     },
 }
 
@@ -105,18 +115,35 @@ def build(jar):
         apoth_lang = json.loads(z.read('assets/apotheosis/lang/en_us.json'))
         for form, sources in FORMS.items():
             category = f'{MOD}:{form}'
-            for source in sources:
+            for spec in sources:
+                source, name = spec if isinstance(spec, tuple) else (spec, spec.split('/')[-1])
                 data = json.loads(z.read(f'data/apotheosis/affixes/{source}.json'))
-                data['types'] = [category]
-                name = source.split('/')[-1]
+                if 'categories' in data:
+                    data['categories'] = [category]
+                else:
+                    data['types'] = [category]
                 files[OUT / form / f'{name}.json'] = dump(data)
                 key = f'affix.{MOD}:jewelry/{form}/{name}'
                 lang[key] = apoth_lang[f'affix.apotheosis:{source}']
                 lang[key + '.suffix'] = apoth_lang[f'affix.apotheosis:{source}.suffix']
     for form, affixes in AUTHORED.items():
         for name, (title, suffix, attribute, operation, values) in affixes.items():
-            data = {'conditions': [IRONS], 'type': 'apotheosis:attribute', 'attribute': attribute, 'operation': operation,
-                    'values': values, 'types': [f'{MOD}:{form}']}
+            data = {
+                'neoforge:conditions': [IRONS],
+                'type': 'apotheosis:attribute',
+                'attribute': attribute,
+                'categories': [f'{MOD}:{form}'],
+                'definition': {
+                    'affix_type': 'stat',
+                    'exclusive_set': [],
+                    'weights': {
+                        'quality': 0.1,
+                        'weight': 25,
+                    },
+                },
+                'operation': operation,
+                'values': values,
+            }
             files[OUT / form / f'{name}.json'] = dump(data)
             key = f'affix.{MOD}:jewelry/{form}/{name}'
             lang[key], lang[key + '.suffix'] = title, suffix
@@ -124,20 +151,25 @@ def build(jar):
 
 
 def coverage(files):
-    """Stats and abilities available per form and rarity; every form needs a stat at every rarity."""
+    """Stats, basic_effects, and abilities per form and rarity; satisfies Apotheosis 8.x loot rules cleanly."""
     table = collections.defaultdict(lambda: collections.Counter())
     for path, text in files.items():
         data = json.loads(text)
-        if data.get('conditions'):
+        if data.get('neoforge:conditions') or data.get('conditions'):
             continue  # optional; coverage must hold without other mods
-        kind = 'stat' if data['type'] in STAT_TYPES else 'ability'
+        kind = data['definition']['affix_type']
         for rarity in data['values']:
             table[(path.parent.name, rarity)][kind] += 1
     ok = True
     for form in FORMS:
-        row = [f'{r[:3]} {table[(form, r)]["stat"]}s/{table[(form, r)]["ability"]}a' for r in RARITIES]
+        row = [
+            f'{r.split(":")[-1][:3]} {table[(form, r)]["stat"]}s/{table[(form, r)]["basic_effect"]}b/{table[(form, r)]["ability"]}a'
+            for r in RARITIES
+        ]
         print(f'  {form:9s} ' + '  '.join(row))
-        ok &= all(table[(form, r)]['stat'] >= 3 for r in RARITIES)
+        ok &= all(table[(form, r)]['stat'] >= 4 for r in RARITIES)
+        ok &= all(table[(form, r)]['basic_effect'] >= 2 for r in RARITIES[2:])
+        ok &= all(table[(form, r)]['ability'] >= 1 for r in RARITIES[3:])
     return ok
 
 

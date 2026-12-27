@@ -4,7 +4,7 @@ With **Immersive Jewelry** installed, **Rings**, **Amulets**, **Bracelets**, and
 
 ## Loot categories
 
-Immersive Apotheosis registers four `LootCategory` entries during `FMLCommonSetupEvent` (before any affix or gem JSON loads):
+Immersive Apotheosis registers four `LootCategory` entries into Apotheosis's `LOOT_CATEGORY` registry via `DeferredRegister`:
 
 - `immersive_apotheosis:ring` (matches `immersive_jewelry:ring`)
 - `immersive_apotheosis:amulet` (matches `immersive_jewelry:amulet`)
@@ -19,7 +19,7 @@ Equipping up to five affixed, socketed jewelry pieces on top of four armor piece
 
 | Rule | Config key & default | Behaviour |
 |---|---|---|
-| **Rarity cap** | `maxRarity = "apotheosis:epic"` | Mythic and Ancient jewelry can still be rolled and traded, but while worn its affixes evaluate at Epic values at most. |
+| **Rarity cap** | `maxRarity = "apotheosis:epic"` | Mythic jewelry can still be rolled and traded, but while worn its affixes evaluate at Epic values at most. |
 | **Affix scaling** | `affixValueMultiplier = 0.5` | Scales all worn jewelry affix attribute modifiers (`1.0` = full gear parity). |
 | **Gem scaling** | `gemValueMultiplier = 0.5` | Scales all attribute modifiers from gems socketed in worn jewelry (`1.0` = full gear parity). |
 | **Socket cap** | `maxSockets = 1` | Caps total sockets on any jewelry piece (`0–3`), overriding Masterwork `2`-socket floors unless raised. |
@@ -27,7 +27,7 @@ Equipping up to five affixed, socketed jewelry pieces on top of four armor piece
 
 ### Active vs. dormant affixes
 
-Because Immersive Jewelry pieces already gain unique abilities from their crafted metals and gemstones, `WornAffixes` sorts rolled affixes by Apotheosis `AffixType` ordinal first—activating **stat affixes** (`STAT` / `apotheosis:attribute`) ahead of **potion** (`POTION` / `apotheosis:mob_effect`) and **ability** (`ABILITY` / `apotheosis:damage_reduction`) affixes, with ties broken alphabetically by affix ID. Affixes beyond `jewelry.maxActiveAffixes` remain stored on the item as **Dormant** and wake up automatically if a pack raises `maxActiveAffixes`.
+Because Immersive Jewelry pieces already gain unique abilities from their crafted metals and gemstones, `WornAffixes` sorts rolled affixes by Apotheosis 8.x `AffixType` ordinal first—activating **stat affixes** (`stat` / `apotheosis:attribute`) ahead of **basic_effect** (`apotheosis:mob_effect` and minor `apotheosis:damage_reduction`) and **ability** (`apotheosis:executing`, `apotheosis:thunderstruck`, and major `apotheosis:damage_reduction`) affixes, with ties broken alphabetically by affix ID. Affixes beyond `jewelry.maxActiveAffixes` remain stored on the item as **Dormant** and wake up automatically if a pack raises `maxActiveAffixes`.
 
 ### Immersive Jewelry equipment rules
 
@@ -36,10 +36,11 @@ Worn affixes and socketed gems execute as a single contributed Immersive Jewelry
 - **Broken pieces are inert:** A broken jewelry piece grants neither Apotheosis attributes nor affix/gem trigger hooks until repaired.
 - **Per-form slot caps apply:** Pieces equipped beyond Immersive Jewelry's allowed count for that form do not apply Apotheosis stats or triggers.
 - **Prism isolation:** Contributed effects register with `1.0` prism weight isolation so Jewelry prism amplification does not multiply Apotheosis bonuses.
+- **Re-entrancy protection:** Outgoing-damage triggers (`Executing`, `Thunderstruck`, or custom datapack affixes that deal secondary attack damage) are guarded against recursive re-entry.
 
 ### Tooltips
 
-Because Apotheosis `LootCategory` requires a vanilla `EquipmentSlot` key (`EquipmentSlot.LEGS` by accessory convention), `JewelryRules` clears the unused legs-slot modifier listing (`When on Legs`) and `JewelryAffixTooltip` renders an accurate **When worn (Apotheosis):** section directly from the live `WornAffixes` resolution:
+Because Apotheosis `LootCategory` requires an `EntitySlotGroup`, `JewelryModifierMixin` omits unused armor-slot modifiers on jewelry items and `JewelryAffixTooltip` renders an accurate **When worn (Apotheosis):** section directly from the live `WornAffixes` resolution:
 
 - Exact post-cap, post-multiplier attribute values granted by active stat affixes and socketed gems.
 - `Counts as <Rarity> when worn` whenever the piece's rolled rarity exceeds `jewelry.maxRarity`.
@@ -53,98 +54,101 @@ Gems do not need special jewelry-only JSON rewrites. After every gem datapack re
 
 | Jewelry form | Preferred `gem_class` key search order |
 |---|---|
-| **Ring** | `light_weapon` → `sword` → `melee` → `heavy_weapon` → `weapon` |
-| **Bracelet** | `ranged` → `bow` → `crossbow` → `light_weapon` → `weapon` |
+| **Ring** | `light_weapon` → `melee_weapon` → `sword` → `melee` → `heavy_weapon` → `weapon` |
+| **Bracelet** | `ranged_weapon` → `ranged` → `bow` → `crossbow` → `light_weapon` → `weapon` |
 | **Amulet** | `core_armor` → `chestplate` → `armor` → `shield` |
 | **Circlet** | `helmet` → `armor` → `core_armor` |
 
 If none of the preferred `gem_class` keys appear on a gem, it falls back to that gem's first transferable bonus.
 
-- **Transferable bonus types:** `AttributeBonus`, `MultiAttrBonus`, `DamageReductionBonus`, and `PotionBonus` (mob effects on attack, hurt, block break, or arrow impact).
+- **Transferable bonus types:** `AttributeBonus`, `MultiAttrBonus`, `DamageReductionBonus`, and `MobEffectBonus` (mob effects on attack, hurt, block break, or arrow impact), preserving `Purity` (`Cracked–Perfect`) scaling natively.
 - **Non-transferable bonus types:** Special one-off gem bonuses, durability bonuses, and enchantment-level bonuses never transfer (jewelry does not use vanilla durability, enchantments, or special armor/shield triggers).
 - **Explicit datapack priority:** If a gem JSON explicitly lists `immersive_apotheosis:ring` (or `amulet`, `bracelet`, `circlet`) in a bonus's `gem_class.types`, that dedicated bonus is preserved untouched.
 
 ---
 
-## Built-in affix pools by jewelry form (`50` affixes)
+## Built-in affix pools by jewelry form (`53` affixes)
 
-Each jewelry form rolls from its own themed pool generated from Apotheosis's value tables (with at least five stat affixes valid from `Common` upward on every form so rarity rolling always succeeds).
+Each jewelry form rolls from its own themed pool generated directly from Apotheosis `8.9.1`'s value tables across all five rarities (`Common–Mythic`), covering `stat`, `basic_effect`, and `ability` pools so every rarity—including Mythic—rolls with zero loot-rule errors.
 
-### Rings — Offense (`11` affixes)
+### Rings — Offense (`13` affixes)
 
-| Affix | Type | Effect | Rarities |
-|---|---|---|---|
-| **Intricate** / *of Critical Thinking* | Stat | Critical Strike Chance (`attributeslib:crit_chance`) | Common–Ancient |
-| **Lacerating** / *of Surgical Precision* | Stat | Critical Damage (`attributeslib:crit_damage`) | Common–Ancient |
-| **Vampiric** / *of Bloodletting* | Stat | Life Steal (`attributeslib:life_steal`) | Common–Ancient |
-| **Piercing** / *of the Sunderer* | Stat | Armor Pierce (`attributeslib:armor_pierce`) | Common–Ancient |
-| **Experienced** / *of the Scholar* | Stat | Experience Gained (`attributeslib:experience_gained`) | Common–Ancient |
-| **Fortunate** / *of the Four-Leaf Clover* | Stat | Luck (`minecraft:generic.luck`) | Rare–Ancient |
-| **Spellbreaking** / *of the Petricite Golem* | Stat | Protection Pierce (`attributeslib:prot_pierce`) | Rare–Ancient |
-| **Caustic** / *of the Slayer* (`bloodletting`) | Ability | Inflicts Bleeding (`attributeslib:bleeding`) on `ATTACK_TARGET` | Rare–Ancient |
-| **Elusive** / *of Evasion* | Ability | Grants Speed (`minecraft:speed`) to `ATTACK_SELF` | Rare–Ancient |
-| **Weakening** / *of Weakness* | Ability | Inflicts Weakness (`minecraft:weakness`) on `ATTACK_TARGET` | Rare–Ancient |
-| **Sophisticated** / *of the Ancient Library* | Ability | Grants Ancient Knowledge (`attributeslib:knowledge`) to `ATTACK_SELF` | Epic–Ancient |
+| Affix | Pool (`affix_type`) | Effect |
+|---|---|---|
+| **Intricate** / *of Critical Thinking* | `stat` | Critical Strike Chance (`apothic_attributes:crit_chance`) |
+| **Lacerating** / *of Surgical Precision* | `stat` | Critical Damage (`apothic_attributes:crit_damage`) |
+| **Vampiric** / *of Bloodletting* | `stat` | Life Steal (`apothic_attributes:life_steal`) |
+| **Piercing** / *of the Sunderer* | `stat` | Armor Pierce (`apothic_attributes:armor_pierce`) |
+| **Experienced** / *of the Scholar* | `stat` | Experience Gained (`apothic_attributes:experience_gained`) |
+| **Fortunate** / *of the Four-Leaf Clover* | `stat` | Luck (`minecraft:generic.luck`) |
+| **Runebreaking** / *of the Petricite Golem* | `stat` | Protection Pierce (`apothic_attributes:prot_pierce`) |
+| **Bloodletting** (`bloodletting`) | `basic_effect` | Inflicts Bleeding (`apothic_attributes:bleeding`) on `ATTACK_TARGET` |
+| **Elusive** / *of Evasion* | `basic_effect` | Grants Speed (`minecraft:speed`) to `ATTACK_SELF` |
+| **Weakening** / *of Weakness* | `basic_effect` | Inflicts Weakness (`minecraft:weakness`) on `ATTACK_TARGET` |
+| **Sophisticated** / *of the Ancient Library* | `basic_effect` | Grants Ancient Knowledge (`apothic_attributes:knowledge`) to `ATTACK_SELF` |
+| **Executing** | `ability` | Executes low-health targets (`apotheosis:executing`) |
+| **Thunderstruck** | `ability` | Chain-lightning strike on attack (`apotheosis:thunderstruck`) |
 
 ### Amulets — Defense (`13` affixes)
 
-| Affix | Type | Effect | Rarities |
-|---|---|---|---|
-| **Blessed** / *of Health* | Stat | Max Health (`minecraft:generic.max_health`) | Common–Ancient |
-| **Ironforged** / *of Iron* | Stat | Armor (`minecraft:generic.armor`) | Common–Ancient |
-| **Berserking** / *of the Berserker* | Stat | Overheal (`attributeslib:overheal`) | Common–Ancient |
-| **Windswept** / *of the Current* | Stat | Movement Speed (`minecraft:generic.movement_speed`) | Common–Ancient |
-| **Experienced** / *of the Scholar* | Stat | Experience Gained (`attributeslib:experience_gained`) | Common–Ancient |
-| **Stalwart** / *of Stubbornness* | Stat | Knockback Resistance (`minecraft:generic.knockback_resistance`) | Uncommon–Ancient |
-| **Spiritual** / *of the Witch Doctor* | Stat | Healing Received (`attributeslib:healing_received`) | Rare–Ancient |
-| **Steel Touched** / *of the Defender* | Stat | Armor Toughness (`minecraft:generic.armor_toughness`) | Rare–Ancient |
-| **Bolstering** / *of Fortitude* | Ability | Grants Resistance (`minecraft:resistance`) to `HURT_SELF` | Rare–Ancient |
-| **Runed** / *of the Spellwarden* | Ability | Magic Damage Reduction (`MAGIC`) | Rare–Ancient |
-| **Dwarven** / *of the Volcano* | Ability | Fire Damage Reduction (`FIRE`) | Rare–Ancient |
-| **Blast-Forged** / *of the Forge God* | Ability | Explosion Damage Reduction (`EXPLOSION`) | Rare–Ancient |
-| **Revitalizing** / *of the Wellspring* | Ability | Grants Instant Health (`minecraft:instant_health`) to `HURT_SELF` | Epic–Ancient |
+| Affix | Pool (`affix_type`) | Effect |
+|---|---|---|
+| **Blessed** / *of Health* | `stat` | Max Health (`minecraft:generic.max_health`) |
+| **Ironforged** / *of Iron* | `stat` | Armor (`minecraft:generic.armor`) |
+| **Berserking** / *of the Berserker* | `stat` | Overheal (`apothic_attributes:overheal`) |
+| **Windswept** / *of the Current* | `stat` | Movement Speed (`minecraft:generic.movement_speed`) |
+| **Experienced** / *of the Scholar* | `stat` | Experience Gained (`apothic_attributes:experience_gained`) |
+| **Stalwart** / *of Stubbornness* | `stat` | Knockback Resistance (`minecraft:generic.knockback_resistance`) |
+| **Spiritual** / *of the Witch Doctor* | `stat` | Healing Received (`apothic_attributes:healing_received`) |
+| **Steel Touched** / *of the Defender* | `stat` | Armor Toughness (`minecraft:generic.armor_toughness`) |
+| **Bolstering** / *of Fortitude* | `basic_effect` | Grants Resistance (`minecraft:resistance`) to `HURT_SELF` |
+| **Blast-Forged** / *of the Forge God* | `basic_effect` | Explosion Damage Reduction (`EXPLOSION`) |
+| **Revitalizing** / *of the Wellspring* | `basic_effect` | Grants Instant Health (`minecraft:instant_health`) to `HURT_SELF` |
+| **Runed** / *of the Spellwarden* | `ability` | Magic Damage Reduction (`MAGIC`) |
+| **Blockading** | `ability` | Physical Damage Reduction (`PHYSICAL`) |
 
-### Bracelets — Dexterity (`11` affixes)
+### Bracelets — Dexterity (`12` affixes)
 
-| Affix | Type | Effect | Rarities |
-|---|---|---|---|
-| **Agile** / *of Dexterity* | Stat | Bow Draw Speed (`attributeslib:draw_speed`) | Common–Ancient |
-| **Elven** / *of the First Archer* | Stat | Arrow Damage (`attributeslib:arrow_damage`) | Common–Ancient |
-| **Streamlined** / *of the Sniper* | Stat | Arrow Velocity (`attributeslib:arrow_velocity`) | Common–Ancient |
-| **Graceful** / *of the Duelist* | Stat | Attack Speed (`minecraft:generic.attack_speed`) | Common–Ancient |
-| **Destructive** / *of Quarrying* | Stat | Mining Speed (`attributeslib:mining_speed`) | Common–Ancient |
-| **Lengthy** / *of Grasping* | Stat | Block Reach (`forge:block_reach`) | Common–Ancient |
-| **Elusive** / *of Evasion* | Ability | Grants Speed (`minecraft:speed`) to `ATTACK_SELF` | Rare–Ancient |
-| **Nimble** / *of the Fox* | Ability | Grants Speed (`minecraft:speed`) to `HURT_SELF` | Rare–Ancient |
-| **Spelunker's** / *of Cave Exploration* | Ability | Grants Speed (`minecraft:speed`) to `BREAK_SELF` | Rare–Ancient |
-| **Swift** / *of Smashing* | Ability | Grants Haste (`minecraft:haste`) to `BREAK_SELF` | Rare–Ancient |
-| **Feathery** / *of the Eagle* | Ability | Fall Damage Reduction (`FALL`) | Rare–Ancient |
+| Affix | Pool (`affix_type`) | Effect |
+|---|---|---|
+| **Agile** / *of Dexterity* | `stat` | Bow Draw Speed (`apothic_attributes:draw_speed`) |
+| **Elven** / *of the First Archer* | `stat` | Arrow Damage (`apothic_attributes:arrow_damage`) |
+| **Streamlined** / *of the Sniper* | `stat` | Arrow Velocity (`apothic_attributes:arrow_velocity`) |
+| **Graceful** / *of the Duelist* | `stat` | Attack Speed (`minecraft:generic.attack_speed`) |
+| **Destructive** / *of Quarrying* | `stat` | Mining Speed (`apothic_attributes:mining_speed`) |
+| **Lengthy** / *of Grasping* | `stat` | Block Interaction Range (`minecraft:player.block_interaction_range`) |
+| **Elusive** / *of Evasion* | `basic_effect` | Grants Speed (`minecraft:speed`) to `ATTACK_SELF` |
+| **Nimble** / *of the Fox* | `basic_effect` | Grants Speed (`minecraft:speed`) to `HURT_SELF` |
+| **Spelunker's** / *of Cave Exploration* | `basic_effect` | Grants Speed (`minecraft:speed`) to `BREAK_SELF` |
+| **Swift** / *of Smashing* | `basic_effect` | Grants Haste (`minecraft:haste`) to `BREAK_SELF` |
+| **Feathery** / *of the Eagle* | `basic_effect` | Fall Damage Reduction (`FALL`) |
+| **Thunderstruck** | `ability` | Chain-lightning strike on attack (`apotheosis:thunderstruck`) |
 
 ### Circlets — Mind (`11` base + `4` Iron's Spellbooks)
 
-| Affix | Type | Effect | Rarities |
-|---|---|---|---|
-| **Experienced** / *of the Scholar* | Stat | Experience Gained (`attributeslib:experience_gained`) | Common–Ancient |
-| **Lengthy** / *of Grasping* | Stat | Block Reach (`forge:block_reach`) | Common–Ancient |
-| **Elongated** / *of Distant Battles* | Stat | Entity Reach (`forge:entity_reach`) | Common–Ancient |
-| **Blessed** / *of Health* | Stat | Max Health (`minecraft:generic.max_health`) | Common–Ancient |
-| **Destructive** / *of Quarrying* | Stat | Mining Speed (`attributeslib:mining_speed`) | Common–Ancient |
-| **Lucky** / *of the Serendipitous* | Stat | Luck (`minecraft:generic.luck`) | Rare–Ancient |
-| **Spiritual** / *of the Witch Doctor* | Stat | Healing Received (`attributeslib:healing_received`) | Rare–Ancient |
-| **Runed** / *of the Spellwarden* | Ability | Magic Damage Reduction (`MAGIC`) | Rare–Ancient |
-| **Swift** / *of Smashing* | Ability | Grants Haste (`minecraft:haste`) to `BREAK_SELF` | Rare–Ancient |
-| **Blinding** / *of Darkness* | Ability | Inflicts Blindness (`minecraft:blindness`) on `HURT_ATTACKER` | Rare–Ancient |
-| **Sophisticated** / *of the Ancient Library* | Ability | Grants Ancient Knowledge (`attributeslib:knowledge`) to `ATTACK_SELF` | Epic–Ancient |
-
-When **Iron's Spells 'n Spellbooks** (`irons_spellbooks`) is installed, four additional stat affixes load onto circlets (`Common–Ancient`):
-
-| Affix | Attribute & Operation | Unscaled roll range (Common min → Ancient max, before `maxRarity` & `affixValueMultiplier`) |
+| Affix | Pool (`affix_type`) | Effect |
 |---|---|---|
-| **Arcane** / *of the Magus* | `irons_spellbooks:spell_power` (`MULTIPLY_BASE`) | `+5%` Common min (`+10%` max) up to `+25%` Ancient max |
-| **Deep-Welled** / *of the Wellspring* | `irons_spellbooks:max_mana` (`ADDITION`) | `+25` Common min (`+50` max) up to `+150` Ancient max |
-| **Replenishing** / *of Flowing Thought* | `irons_spellbooks:mana_regen` (`MULTIPLY_BASE`) | `+5%` Common min (`+10%` max) up to `+25%` Ancient max |
-| **Quickened** / *of the Swift Tongue* | `irons_spellbooks:cooldown_reduction` (`MULTIPLY_BASE`) | `+2%` Common min (`+5%` max) up to `+14%` Ancient max |
+| **Experienced** / *of the Scholar* | `stat` | Experience Gained (`apothic_attributes:experience_gained`) |
+| **Lengthy** / *of Grasping* | `stat` | Block Interaction Range (`minecraft:player.block_interaction_range`) |
+| **Elongated** / *of Distant Battles* | `stat` | Entity Interaction Range (`minecraft:player.entity_interaction_range`) |
+| **Blessed** / *of Health* | `stat` | Max Health (`minecraft:generic.max_health`) |
+| **Destructive** / *of Quarrying* | `stat` | Mining Speed (`apothic_attributes:mining_speed`) |
+| **Lucky** / *of the Serendipitous* | `stat` | Luck (`minecraft:generic.luck`) |
+| **Spiritual** / *of the Witch Doctor* | `stat` | Healing Received (`apothic_attributes:healing_received`) |
+| **Swift** / *of Smashing* | `basic_effect` | Grants Haste (`minecraft:haste`) to `BREAK_SELF` |
+| **Blinding** / *of Darkness* | `basic_effect` | Inflicts Blindness (`minecraft:blindness`) on `HURT_ATTACKER` |
+| **Sophisticated** / *of the Ancient Library* | `basic_effect` | Grants Ancient Knowledge (`apothic_attributes:knowledge`) to `ATTACK_SELF` |
+| **Runed** / *of the Spellwarden* | `ability` | Magic Damage Reduction (`MAGIC`) |
 
-## With ApothicCurios
+When **Iron's Spells 'n Spellbooks** (`irons_spellbooks`) is installed, four additional stat affixes load onto circlets (`Common–Mythic`, gated by `"neoforge:conditions": [{"type": "neoforge:mod_loaded", "modid": "irons_spellbooks"}]`):
 
-If **ApothicCurios** is installed alongside Curios and Immersive Jewelry, Immersive Apotheosis automatically filters `immersive_jewelry` stacks out of ApothicCurios's hook-affix loop (with a bytecode-verified fail-safe) so trigger affixes never fire twice. See [Compatibility](COMPATIBILITY.md#apothiccurios) for details.
+| Affix | Attribute & Operation | Unscaled roll range (Common min → Mythic max, before `maxRarity` & `affixValueMultiplier`) |
+|---|---|---|
+| **Arcane** / *of the Magus* | `irons_spellbooks:spell_power` (`add_multiplied_base`) | `+5%` Common min (`+10%` max) up to `+20%` Mythic max |
+| **Deep-Welled** / *of the Wellspring* | `irons_spellbooks:max_mana` (`add_value`) | `+25` Common min (`+50` max) up to `+115` Mythic max |
+| **Replenishing** / *of Flowing Thought* | `irons_spellbooks:mana_regen` (`add_multiplied_base`) | `+5%` Common min (`+10%` max) up to `+20%` Mythic max |
+| **Quickened** / *of the Swift Tongue* | `irons_spellbooks:cooldown_reduction` (`add_multiplied_base`) | `+2%` Common min (`+5%` max) up to `+11%` Mythic max |
+
+## ApothicCurios note
+
+ApothicCurios has no Minecraft 1.21.1 release. The optional `@Pseudo` exclusion mixin (`ApothicCuriosMixin`) and bytecode fail-safe remain cleanly isolated and report `ApothicCurios exclusion: not installed` in `/immersiveapotheosis report`.

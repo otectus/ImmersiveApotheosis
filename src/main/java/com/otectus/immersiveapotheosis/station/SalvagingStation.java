@@ -1,6 +1,5 @@
 package com.otectus.immersiveapotheosis.station;
 
-import com.otectus.immersiveapotheosis.minigame.OutcomeBand;
 import com.otectus.immersiveapotheosis.minigame.WorkResult;
 import com.otectus.immersiveapotheosis.mixin.SalvagingMenuInvoker;
 import com.otectus.immersiveapotheosis.session.AdapterScope;
@@ -9,13 +8,13 @@ import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -53,7 +52,7 @@ public final class SalvagingStation implements StationAdapter {
         if (held.isEmpty()) return DepositPlan.rejected(StationReason.EMPTY_HAND);
         ItemStack single = held.copy();
         single.setCount(1);
-        if (SalvagingMenu.findMatch(host.level(), single) == null) {
+        if (SalvagingMenu.findMatch(host.level(), single).isEmpty()) {
             return DepositPlan.rejected(StationReason.NO_RECIPE);
         }
         int freeIdx = firstFreeBatchIndex(record);
@@ -83,15 +82,12 @@ public final class SalvagingStation implements StationAdapter {
 
         List<Quote.Detail> details = new ArrayList<>();
         for (StationRecord.SalvageRange sr : plan.ranges()) {
-            ResourceLocation id = ForgeRegistries.ITEMS.getKey(sr.stack().getItem());
-            if (id != null) {
-                details.add(new Quote.Detail(id, Math.min(1000, sr.max()), 0));
-            }
+            ResourceLocation id = BuiltInRegistries.ITEM.getKey(sr.stack().getItem());
+            details.add(new Quote.Detail(id, Math.min(1000, sr.max()), 0));
         }
         int page = record.selection() != null ? Math.floorMod(record.selection().page(), batch.size()) : 0;
         ItemStack focused = batch.get(page).stack();
-        ResourceLocation focusedKey = ForgeRegistries.ITEMS.getKey(focused.getItem());
-        if (focusedKey == null) focusedKey = new ResourceLocation("minecraft", "air");
+        ResourceLocation focusedKey = BuiltInRegistries.ITEM.getKey(focused.getItem());
 
         Quote.Entry entry = new Quote.Entry(
                 page, focusedKey, null,
@@ -249,7 +245,7 @@ public final class SalvagingStation implements StationAdapter {
         return next;
     }
 
-    /** Temporary legacy bridge hook until Phase 4C deletes SalvagingMenuMixin. */
+    /** Compatibility stub retained for callers expecting onButton. */
     public static boolean onButton(SalvagingMenu menu, net.minecraft.world.entity.player.Player player) {
         return false;
     }

@@ -1,5 +1,6 @@
 package com.otectus.immersiveapotheosis.test;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.category.JewelryCategories;
 import com.otectus.immersiveapotheosis.category.WornAffixes;
 import com.otectus.immersivejewelry.api.ImmersiveJewelryAPI;
@@ -8,13 +9,15 @@ import com.otectus.immersivejewelry.api.jewelry.JewelryData;
 import com.otectus.immersivejewelry.data.JewelryDefinitions;
 import com.otectus.immersivejewelry.effect.JewelryWearers;
 import com.otectus.immersivejewelry.jewelry.JewelryFactory;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.gem.GemInstance;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.tiers.GenContext;
+import dev.shadowsoffire.apotheosis.tiers.WorldTier;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
@@ -22,7 +25,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -37,15 +40,15 @@ final class JewelryChecks {
 
     static ItemStack ring(String maker) {
         JewelryDefinitions defs = JewelryDefinitions.server();
-        GemData stone = JewelryFactory.sampleCut(defs.gem(new ResourceLocation("immersive_jewelry", "ruby")),
-                defs.cut(new ResourceLocation("immersive_jewelry", "round")), 0.95F);
-        return JewelryFactory.jewelry(new ResourceLocation("immersive_jewelry", "ring"),
-                JewelryFactory.metal(defs, new ResourceLocation("minecraft", "gold")), List.of(stone), null,
-                new ResourceLocation("immersive_jewelry", "polished"), 0.95F, 0.95F, maker);
+        GemData stone = JewelryFactory.sampleCut(defs.gem(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "ruby")),
+                defs.cut(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "round")), 0.95F);
+        return JewelryFactory.jewelry(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "ring"),
+                JewelryFactory.metal(defs, ResourceLocation.withDefaultNamespace("gold")), List.of(stone), null,
+                ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "polished"), 0.95F, 0.95F, maker);
     }
 
     static LootRarity rarity(String id) {
-        return RarityRegistry.INSTANCE.getValue(new ResourceLocation("apotheosis", id));
+        return RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", id));
     }
 
     private static void wear(Player player, ItemStack... pieces) {
@@ -62,18 +65,34 @@ final class JewelryChecks {
     private static List<AttributeModifier> ours(Player player, WornAffixes.Mod mod) {
         AttributeInstance instance = player.getAttribute(mod.attribute());
         if (instance == null) return List.of();
-        return instance.getModifiers().stream().filter(m -> m.getName().equals("Immersive Apotheosis")).toList();
+        return instance.getModifiers().stream()
+                .filter(m -> ImmersiveApotheosis.MOD_ID.equals(m.id().getNamespace())).toList();
     }
 
     static void categoriesAndAffixes(GameTestHelper h) {
-        ItemStack ring = ring("Jeweler");
-        LootCategory category = LootCategory.forItem(ring);
-        h.assertTrue(JewelryCategories.isJewelry(category), "a ring has the jewelry ring category, got " + category);
-        ItemStack reforged = TestSupport.reforge(ring, rarity("rare"), RandomSource.create(11));
-        h.assertTrue(!AffixHelper.getAffixes(reforged).isEmpty(), "a reforged ring has affixes");
-        AffixHelper.getAffixes(reforged).keySet().forEach(affix -> h.assertTrue(
-                affix.getId().toString().startsWith("immersive_apotheosis:jewelry/ring/"), "only ring affixes roll on rings, got " + affix.getId()));
-        h.assertTrue(JewelryData.get(reforged).isPresent(), "the reforge keeps the piece's jewelry data");
+        JewelryDefinitions defs = JewelryDefinitions.server();
+        GemData stone = JewelryFactory.sampleCut(defs.gem(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "ruby")),
+                defs.cut(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "round")), 0.95F);
+        for (String form : List.of("ring", "amulet", "bracelet", "circlet")) {
+            ItemStack piece = JewelryFactory.jewelry(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", form),
+                    JewelryFactory.metal(defs, ResourceLocation.withDefaultNamespace("gold")), List.of(stone), null,
+                    ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "polished"), 0.95F, 0.95F, "Jeweler");
+            LootCategory category = LootCategory.forItem(piece);
+            h.assertTrue(JewelryCategories.isJewelry(category), form + " has jewelry category, got " + category);
+            ItemStack reforged = TestSupport.reforge(piece, rarity("mythic"), RandomSource.create(11));
+            var affixes = AffixHelper.getAffixes(reforged);
+            h.assertTrue(affixes.size() >= 7, "mythic " + form + " rolls full stat/basic_effect/ability pool, got " + affixes.size());
+            affixes.keySet().forEach(affix -> h.assertTrue(
+                    affix.getId().toString().startsWith("immersive_apotheosis:jewelry/" + form + "/"),
+                    "only " + form + " affixes roll on " + form + ", got " + affix.getId()));
+            h.assertTrue(JewelryData.get(reforged).isPresent(), "the reforge keeps " + form + " jewelry data");
+        }
+        boolean ironsLoaded = net.neoforged.fml.ModList.get().isLoaded("irons_spellbooks");
+        for (String spellAffix : List.of("arcane", "deep_welled", "replenishing", "quickened")) {
+            var id = ResourceLocation.fromNamespaceAndPath(ImmersiveApotheosis.MOD_ID, "jewelry/circlet/" + spellAffix);
+            boolean present = dev.shadowsoffire.apotheosis.affix.AffixRegistry.INSTANCE.getValue(id) != null;
+            h.assertTrue(present == ironsLoaded, "Iron's Spellbooks affix " + id + " presence=" + present + " expected=" + ironsLoaded);
+        }
         h.succeed();
     }
 
@@ -87,7 +106,7 @@ final class JewelryChecks {
         wear(player, ring);
         JewelryWearers.refreshNow(player);
         List<AttributeModifier> applied = ours(player, first);
-        h.assertTrue(applied.size() == 1 && Math.abs(applied.get(0).getAmount() - first.amount()) < 1e-9,
+        h.assertTrue(applied.size() == 1 && Math.abs(applied.get(0).amount() - first.amount()) < 1e-9,
                 "the scaled modifier is applied once: " + applied + " expected " + first);
 
         wear(player);
@@ -109,16 +128,17 @@ final class JewelryChecks {
         WornAffixes worn = WornAffixes.of(ring).orElseThrow();
         h.assertTrue(worn.active().size() <= 2, "at most two affixes act (maxActiveAffixes), got " + worn.active().size());
         h.assertTrue(!worn.dormant().isEmpty(), "the rest are dormant");
-        h.assertTrue(worn.rarityCap() != null && worn.rarityCap().ordinal() == rarity("epic").ordinal(), "a mythic ring counts as epic");
-        worn.active().forEach(a -> h.assertTrue(a.rarity().get().ordinal() <= rarity("epic").ordinal(), "active affixes are capped"));
+        h.assertTrue(worn.rarityCap() != null && worn.rarityCap().sortIndex() == rarity("epic").sortIndex(), "a mythic ring counts as epic");
+        worn.active().forEach(a -> h.assertTrue(a.rarity().get().sortIndex() <= rarity("epic").sortIndex(), "active affixes are capped"));
         h.succeed();
     }
 
     static void gemsAndSockets(GameTestHelper h) {
         ItemStack ring = ring("Jeweler");
         RandomSource random = RandomSource.create(1);
+        GenContext ctx = GenContext.standalone(random, WorldTier.PINNACLE, 0F, h.getLevel(), h.absolutePos(TestSupport.TABLE));
         boolean fits = false;
-        for (int i = 0; i < 200 && !fits; i++) fits = GemInstance.socketed(ring, GemRegistry.createRandomGemStack(random, h.getLevel(), 0F)).isValid();
+        for (int i = 0; i < 200 && !fits; i++) fits = GemInstance.socketed(ring, GemRegistry.createRandomGemStack(ctx), 0).isValid();
         h.assertTrue(fits, "Apotheosis gems fit jewelry (borrowed bonuses)");
 
         ItemStack socketed = ring("Jeweler");

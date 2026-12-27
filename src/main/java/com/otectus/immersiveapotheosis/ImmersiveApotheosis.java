@@ -10,14 +10,13 @@ import com.otectus.immersiveapotheosis.config.ServerConfig;
 import com.otectus.immersiveapotheosis.network.ModNetwork;
 import com.otectus.immersiveapotheosis.network.StationWorkHandler;
 import com.otectus.immersiveapotheosis.world.StationBlockEntities;
-import dev.shadowsoffire.apotheosis.Apotheosis;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.config.ModConfig;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
-import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import org.slf4j.Logger;
 
 @Mod(ImmersiveApotheosis.MOD_ID)
@@ -25,41 +24,45 @@ public class ImmersiveApotheosis {
     public static final String MOD_ID = "immersive_apotheosis";
     public static final Logger LOGGER = LogUtils.getLogger();
 
-    public ImmersiveApotheosis() {
-        IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        ModLoadingContext.get().registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
+    public ImmersiveApotheosis(IEventBus modBus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, ServerConfig.SPEC);
+        container.registerConfig(ModConfig.Type.CLIENT, ClientConfig.SPEC);
         StationBlockEntities.register(modBus);
+        // Register jewelry loot categories on Apoth.BuiltInRegs.LOOT_CATEGORY before affix/gem data loads.
+        JewelryCategories.register(modBus);
+        modBus.addListener(ModNetwork::register);
         modBus.addListener(this::commonSetup);
         modBus.addListener(ImmersiveApotheosisAPI::processIMC);
     }
 
     private void commonSetup(final FMLCommonSetupEvent event) {
         event.enqueueWork(() -> {
-            ModNetwork.register();
             StationWorkHandler.bootstrap();
             if (!adventureEnabled()) {
-                LOGGER.info("Apotheosis Adventure module is disabled; skipping Adventure categories, gem bonuses and bridges");
+                LOGGER.info("Apotheosis is not loaded; skipping Adventure gem bonuses and bridges");
                 BridgeBootstrap.markAdventureDisabled();
                 return;
             }
-            // Before any affix or gem data loads; independent of the sister mods (see JewelryCategories).
-            JewelryCategories.register();
             JewelryGemBonuses.register();
             BridgeBootstrap.commonSetup();
             com.otectus.immersiveapotheosis.station.StationBootstrap.registerAdapters();
         });
     }
 
+    /**
+     * In Apotheosis 8.x (1.21.1), Apotheosis itself IS the Adventure/Loot/Affix/Gem mod (Spawners and
+     * Enchanting are standalone companion mods), so Adventure mechanics are active whenever Apotheosis is loaded.
+     */
     public static boolean adventureEnabled() {
         try {
-            return Apotheosis.enableAdventure;
+            ModList list = ModList.get();
+            return list == null || list.isLoaded("apotheosis");
         } catch (Throwable t) {
-            return false;
+            return true;
         }
     }
 
     public static ResourceLocation id(String path) {
-        return new ResourceLocation(MOD_ID, path);
+        return ResourceLocation.fromNamespaceAndPath(MOD_ID, path);
     }
 }

@@ -1,6 +1,7 @@
 package com.otectus.immersiveapotheosis.world;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -21,6 +22,9 @@ public final class StationFaultData extends SavedData {
     public static final String DATA_KEY = "immersive_apotheosis_faults";
     private static final int MAX_ENTRIES = 256;
 
+    public static final SavedData.Factory<StationFaultData> FACTORY =
+            new SavedData.Factory<>(StationFaultData::new, StationFaultData::load);
+
     public record Entry(UUID txId, BlockPos pos, String kind, CompoundTag raw, String reason, long gameTime) {
         public Entry {
             pos = pos.immutable();
@@ -32,7 +36,11 @@ public final class StationFaultData extends SavedData {
     private final List<Entry> entries = new ArrayList<>();
 
     public static StationFaultData get(ServerLevel level) {
-        return level.getDataStorage().computeIfAbsent(StationFaultData::load, StationFaultData::new, DATA_KEY);
+        return level.getDataStorage().computeIfAbsent(FACTORY, DATA_KEY);
+    }
+
+    public static StationFaultData load(CompoundTag tag, HolderLookup.Provider registries) {
+        return load(tag);
     }
 
     public static StationFaultData load(CompoundTag tag) {
@@ -54,7 +62,7 @@ public final class StationFaultData extends SavedData {
     }
 
     @Override
-    public CompoundTag save(CompoundTag tag) {
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
         ListTag list = new ListTag();
         for (Entry e : entries) {
             CompoundTag ct = new CompoundTag();

@@ -4,10 +4,10 @@
   "mod_id": "immersive_apotheosis",
   "publish_to_site": true,
   "versions": [
-    "1.20.1"
+    "1.21.1"
   ],
   "loaders": [
-    "Forge"
+    "NeoForge"
   ],
   "guides": [
     {
@@ -17,7 +17,7 @@
       "nav_title": "Getting Started",
       "section": "players",
       "order": 1,
-      "summary": "Requirements, installation, in-world controls, and a first 10 minutes walkthrough for Immersive Apotheosis 1.2.0 on Forge 1.20.1."
+      "summary": "Requirements, installation, in-world controls, and a first 10 minutes walkthrough for Immersive Apotheosis 1.2.0 on NeoForge 1.21.1."
     },
     {
       "file": "WORKSTATIONS.md",
@@ -44,7 +44,7 @@
       "nav_title": "Immersive Jewelry",
       "section": "players",
       "order": 4,
-      "summary": "Jewelry loot categories, all 50 built-in affixes, borrowed gem bonuses, worn rarity and socket caps, and tooltip breakdowns."
+      "summary": "Jewelry loot categories, all 53 built-in affixes, borrowed gem bonuses, worn rarity and socket caps, and tooltip breakdowns."
     },
     {
       "file": "COMMANDS.md",
@@ -53,7 +53,7 @@
       "nav_title": "Commands",
       "section": "pack-makers",
       "order": 5,
-      "summary": "Operator diagnostics with /immersiveapotheosis report and gesture bypass via the immersive_apotheosis.bypass_performances permission node."
+      "summary": "Operator diagnostics with /immersiveapotheosis report, inspect, release, and gesture bypass via immersive_apotheosis.bypass_performances."
     },
     {
       "file": "CONFIGURATION.md",
@@ -71,7 +71,7 @@
       "nav_title": "Compatibility",
       "section": "pack-makers",
       "order": 7,
-      "summary": "Required dependencies, sister-mod bridges, ApothicCurios hook exclusion, Iron's Spellbooks, Runic Skills, and protocol 3.3 multiplayer sync."
+      "summary": "Required dependencies, sister-mod bridges, Iron's Spellbooks, Runic Skills, Hands-On Vanilla / Diegesis, ApothicCurios exception, and protocol 3.3 multiplayer sync."
     },
     {
       "file": "PACK_AUTHORS.md",
@@ -80,7 +80,7 @@
       "nav_title": "Pack Authors",
       "section": "pack-makers",
       "order": 8,
-      "summary": "Custom jewelry affixes, explicit gem bonuses, polishing dust tags, station artwork, ImmersiveApotheosisAPI, and world safety."
+      "summary": "Custom 1.21.1 jewelry affixes, explicit gem bonuses, polishing dust tags, station artwork, ImmersiveApotheosisAPI, and world safety."
     },
     {
       "file": "FAQ.md",

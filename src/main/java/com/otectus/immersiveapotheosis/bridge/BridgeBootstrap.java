@@ -1,7 +1,7 @@
 package com.otectus.immersiveapotheosis.bridge;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import java.util.LinkedHashMap;
 import java.util.Map;

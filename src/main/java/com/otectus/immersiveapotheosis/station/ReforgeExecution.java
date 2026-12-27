@@ -9,21 +9,19 @@ import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationRecovery;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.adventure.affix.Affix;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixInstance;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.Affix;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.affix.ItemAffixes;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingMenu;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 /**
@@ -141,7 +139,7 @@ public final class ReforgeExecution {
                     OutcomeBand.FAILED, 0.0, tx.bypass());
         }
 
-        // Frayed or Weak (non-bypass): scale existing rolled affix levels via withNewLevel, preserving all other tags/gems!
+        // Frayed or Weak (non-bypass): scale existing rolled affix levels, preserving all other components/gems!
         if (!tx.bypass() && !workResult.band().grantsFull()) {
             double keep = workResult.band() == OutcomeBand.FRAYED
                     ? ServerConfig.get(ServerConfig.REFORGE_FRAYED_RETENTION)
@@ -171,14 +169,11 @@ public final class ReforgeExecution {
                 workResult.band(), workResult.score(), tx.bypass());
     }
 
-    /** Validates that every saved affix key inside {@code affix_data.affixes} still resolves in the live registry. */
+    /** Validates that every saved affix key inside {@link Apoth.Components#AFFIXES} still resolves in the live registry. */
     public static boolean allStoredAffixesResolve(ItemStack stack) {
-        CompoundTag root = stack.getTagElement(AffixHelper.AFFIX_DATA);
-        if (root == null || !root.contains(AffixHelper.AFFIXES)) return true;
-        int rawKeys = root.getCompound(AffixHelper.AFFIXES).size();
-        Map<DynamicHolder<? extends Affix>, AffixInstance> resolved = AffixHelper.getAffixes(stack);
-        if (resolved.size() != rawKeys) return false;
-        for (DynamicHolder<? extends Affix> holder : resolved.keySet()) {
+        ItemAffixes raw = stack.getOrDefault(Apoth.Components.AFFIXES, ItemAffixes.EMPTY);
+        if (raw.isEmpty()) return true;
+        for (DynamicHolder<Affix> holder : raw.keySet()) {
             if (!holder.isBound()) return false;
         }
         return true;
@@ -186,10 +181,10 @@ public final class ReforgeExecution {
 
     public static void weaken(ItemStack stack, double keep) {
         double clamped = Math.max(0.0, Math.min(1.0, keep));
-        Map<DynamicHolder<? extends Affix>, AffixInstance> affixes = new LinkedHashMap<>();
+        ItemAffixes.Builder builder = ItemAffixes.EMPTY.toBuilder();
         AffixHelper.getAffixes(stack).forEach((affix, instance) ->
-                affixes.put(affix, instance.withNewLevel((float) (instance.level() * clamped))));
-        AffixHelper.setAffixes(stack, affixes);
+                builder.put(affix, (float) (instance.level() * clamped)));
+        AffixHelper.setAffixes(stack, builder.build());
     }
 
     private ReforgeExecution() {}

@@ -1,10 +1,10 @@
 package com.otectus.immersiveapotheosis.world;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingTableTile;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingTableTile;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingTableTile;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingTableTile;
 import dev.shadowsoffire.placebo.cap.InternalItemHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -37,19 +37,19 @@ public final class StationHosts {
     public static StationKind kindOf(@Nullable Block block) {
         if (block == null || !ImmersiveApotheosis.adventureEnabled()) return null;
         if (block == Blocks.SMITHING_TABLE) return StationKind.SOCKETING;
-        if (Adventure.Blocks.SIMPLE_REFORGING_TABLE.isPresent() && block == Adventure.Blocks.SIMPLE_REFORGING_TABLE.get()) {
+        if (Apoth.Blocks.SIMPLE_REFORGING_TABLE.isBound() && block == Apoth.Blocks.SIMPLE_REFORGING_TABLE.value()) {
             return StationKind.SIMPLE_REFORGING;
         }
-        if (Adventure.Blocks.REFORGING_TABLE.isPresent() && block == Adventure.Blocks.REFORGING_TABLE.get()) {
+        if (Apoth.Blocks.REFORGING_TABLE.isBound() && block == Apoth.Blocks.REFORGING_TABLE.value()) {
             return StationKind.REFORGING;
         }
-        if (Adventure.Blocks.SALVAGING_TABLE.isPresent() && block == Adventure.Blocks.SALVAGING_TABLE.get()) {
+        if (Apoth.Blocks.SALVAGING_TABLE.isBound() && block == Apoth.Blocks.SALVAGING_TABLE.value()) {
             return StationKind.SALVAGING;
         }
-        if (Adventure.Blocks.GEM_CUTTING_TABLE.isPresent() && block == Adventure.Blocks.GEM_CUTTING_TABLE.get()) {
+        if (Apoth.Blocks.GEM_CUTTING_TABLE.isBound() && block == Apoth.Blocks.GEM_CUTTING_TABLE.value()) {
             return StationKind.GEM_CUTTING;
         }
-        if (Adventure.Blocks.AUGMENTING_TABLE.isPresent() && block == Adventure.Blocks.AUGMENTING_TABLE.get()) {
+        if (Apoth.Blocks.AUGMENTING_TABLE.isBound() && block == Apoth.Blocks.AUGMENTING_TABLE.value()) {
             return StationKind.AUGMENTING;
         }
         return null;

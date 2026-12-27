@@ -1,11 +1,5 @@
 {
   "type": "apotheosis:add_sockets",
-  "conditions": [
-    {
-      "type": "apotheosis:module",
-      "module": "adventure"
-    }
-  ],
   "input": {
     "item": "minecraft:echo_shard"
   },

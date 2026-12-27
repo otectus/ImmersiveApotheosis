@@ -1,14 +1,14 @@
 package com.otectus.immersiveapotheosis.world;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
+import dev.shadowsoffire.apotheosis.Apoth;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraftforge.eventbus.api.IEventBus;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -19,14 +19,14 @@ import java.util.List;
  */
 public final class StationBlockEntities {
     public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
-            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, ImmersiveApotheosis.MOD_ID);
+            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ImmersiveApotheosis.MOD_ID);
 
-    public static final RegistryObject<BlockEntityType<StationBlockEntity>> STATION =
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<StationBlockEntity>> STATION =
             BLOCK_ENTITIES.register("station", () -> {
                 List<Block> valid = new ArrayList<>(2);
                 valid.add(Blocks.SMITHING_TABLE);
-                if (ImmersiveApotheosis.adventureEnabled() && Adventure.Blocks.GEM_CUTTING_TABLE.isPresent()) {
-                    valid.add(Adventure.Blocks.GEM_CUTTING_TABLE.get());
+                if (ImmersiveApotheosis.adventureEnabled() && Apoth.Blocks.GEM_CUTTING_TABLE.isBound()) {
+                    valid.add(Apoth.Blocks.GEM_CUTTING_TABLE.value());
                 }
                 return BlockEntityType.Builder.of(StationBlockEntity::new, valid.toArray(new Block[0])).build(null);
             });

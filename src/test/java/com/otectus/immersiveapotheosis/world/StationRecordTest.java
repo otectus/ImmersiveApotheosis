@@ -1,10 +1,12 @@
 package com.otectus.immersiveapotheosis.world;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -27,13 +29,13 @@ class StationRecordTest {
         UUID txId = UUID.randomUUID();
         UUID lastTx = UUID.randomUUID();
         ItemStack sword = new ItemStack(Items.IRON_SWORD);
-        sword.getOrCreateTag().putString("Canary", "preserve_me");
+        CustomData.update(DataComponents.CUSTOM_DATA, sword, tag -> tag.putString("Canary", "preserve_me"));
         ItemStack outcome = new ItemStack(Items.DIAMOND_SWORD);
-        outcome.getOrCreateTag().putInt("Roll", 42);
+        CustomData.update(DataComponents.CUSTOM_DATA, outcome, tag -> tag.putInt("Roll", 42));
 
         StationRecord.TxRecord tx = new StationRecord.TxRecord(
                 txId, StationRecord.Op.REFORGE, StationRecord.TxStatus.PAID, 7L, true,
-                4, 4, 0, 208, new ResourceLocation("apotheosis", "reforging/rare"), 1,
+                4, 4, 0, 208, ResourceLocation.fromNamespaceAndPath("apotheosis", "reforging/rare"), 1,
                 outcome,
                 List.of(new StationRecord.FailureEntry(StationRecord.Role.TARGET, 0, StationRecord.FailureAction.RETURN, 1, sword)),
                 List.of(new StationRecord.SalvageRange(new ItemStack(Items.IRON_INGOT), 1, 4, 0, 0)),
@@ -48,8 +50,8 @@ class StationRecordTest {
                     .markNativeOrder(0)
                     .markNativeOrder(1)
                     .putRole(StationRecord.Role.TARGET, 0, sword)
-                    .selection(new StationRecord.Selection(1, new ResourceLocation("apotheosis", "test"),
-                            StationRecord.Mode.UPGRADE, new ResourceLocation("apotheosis", "r"), 2))
+                    .selection(new StationRecord.Selection(1, ResourceLocation.fromNamespaceAndPath("apotheosis", "test"),
+                            StationRecord.Mode.UPGRADE, ResourceLocation.fromNamespaceAndPath("apotheosis", "r"), 2))
                     .tx(tx)
                     .lastTx(lastTx, "completed")
                     .build();
@@ -115,7 +117,7 @@ class StationRecordTest {
         // Illegal count > maxStackSize (sword max 1, count 5)
         CompoundTag badCount = StationCodec.save(StationRecord.empty(StationKind.REFORGING, (byte) 0).toBuilder()
                 .putRole(StationRecord.Role.TARGET, 0, new ItemStack(Items.IRON_SWORD)).build());
-        badCount.getList("Roles", 10).getCompound(0).getCompound("Stack").putByte("Count", (byte) 5);
+        badCount.getList("Roles", 10).getCompound(0).getCompound("Stack").putInt("count", 5);
         assertTrue(StationCodec.load(badCount, StationKind.REFORGING, 1L).isQuarantined());
 
         // CONSUME failure entry must never carry a stack
@@ -133,18 +135,19 @@ class StationRecordTest {
     }
 
     @Test
-    void stripStationFromItemLeavesUnrelatedForgeDataIntact() {
+    void stripStationFromItemLeavesUnrelatedNeoForgeDataIntact() {
         ItemStack item = new ItemStack(Items.SMITHING_TABLE);
         CompoundTag beTag = new CompoundTag();
         beTag.putString("id", "immersive_apotheosis:station");
-        CompoundTag forgeData = new CompoundTag();
-        forgeData.putString("unrelated_mod", "keep_me");
-        forgeData.put(StationRecord.NBT_KEY, StationCodec.save(StationRecord.empty(StationKind.SOCKETING, (byte) 2)));
-        beTag.put("ForgeData", forgeData);
-        item.getOrCreateTag().put("BlockEntityTag", beTag);
+        CompoundTag nfData = new CompoundTag();
+        nfData.putString("unrelated_mod", "keep_me");
+        nfData.put(StationRecord.NBT_KEY, StationCodec.save(StationRecord.empty(StationKind.SOCKETING, (byte) 2)));
+        beTag.put("NeoForgeData", nfData);
+        item.set(DataComponents.BLOCK_ENTITY_DATA, CustomData.of(beTag));
 
         StationBlockEntity.stripStationFromItem(item);
-        assertFalse(item.getTag().getCompound("BlockEntityTag").getCompound("ForgeData").contains(StationRecord.NBT_KEY));
-        assertEquals("keep_me", item.getTag().getCompound("BlockEntityTag").getCompound("ForgeData").getString("unrelated_mod"));
+        CompoundTag stripped = item.get(DataComponents.BLOCK_ENTITY_DATA).copyTag();
+        assertFalse(stripped.getCompound("NeoForgeData").contains(StationRecord.NBT_KEY));
+        assertEquals("keep_me", stripped.getCompound("NeoForgeData").getString("unrelated_mod"));
     }
 }

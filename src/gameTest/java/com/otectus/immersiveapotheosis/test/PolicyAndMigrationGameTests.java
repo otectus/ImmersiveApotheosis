@@ -14,18 +14,18 @@ import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingRecipe;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingRecipe;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 /**
  * Policy sync, reload idempotency, migration safeguard, and quarantine GameTests (§5 5A–5B & §7.4).
@@ -64,29 +64,31 @@ public final class PolicyAndMigrationGameTests {
             h.succeed();
             return;
         }
-        ResourceLocation horseId = ResourceLocation.tryParse("apotheosis:salvaging/leather_horse_armor");
+        ResourceLocation horseId = ResourceLocation.fromNamespaceAndPath("apotheosis", "salvaging/other/leather_horse_armor");
         SalvagingRecipe recipe = h.getLevel().getRecipeManager().byKey(horseId)
+                .map(holder -> holder.value())
                 .filter(r -> r instanceof SalvagingRecipe).map(r -> (SalvagingRecipe) r).orElse(null);
         h.assertTrue(recipe != null, "leather_horse_armor recipe exists");
 
         // Re-running rewrite twice keeps the exact same recipe object and stays idempotent.
-        LeatherSalvage.rewrite(h.getLevel().getRecipeManager());
+        LeatherSalvage.rewrite(h.getLevel().getRecipeManager(), h.getLevel().registryAccess());
         SalvagingRecipe afterTwice = h.getLevel().getRecipeManager().byKey(horseId)
+                .map(holder -> holder.value())
                 .filter(r -> r instanceof SalvagingRecipe).map(r -> (SalvagingRecipe) r).orElse(null);
         h.assertTrue(recipe == afterTwice, "LeatherSalvage mutates outputs in place without replacing recipe identity (D12)");
 
         try {
             ServerConfig.setTestOverride(ServerConfig.BINDING_LEATHER_SALVAGE, false);
-            LeatherSalvage.rewrite(h.getLevel().getRecipeManager());
-            ResourceLocation restored = ForgeRegistries.ITEMS.getKey(recipe.getOutputs().get(0).getStack().getItem());
-            h.assertTrue(ResourceLocation.tryParse("minecraft:leather").equals(restored),
+            LeatherSalvage.rewrite(h.getLevel().getRecipeManager(), h.getLevel().registryAccess());
+            ResourceLocation restored = BuiltInRegistries.ITEM.getKey(recipe.getOutputs().get(0).stack().getItem());
+            h.assertTrue(ResourceLocation.withDefaultNamespace("leather").equals(restored),
                     "Toggling OFF restores original minecraft:leather output, got " + restored);
         } finally {
             ServerConfig.clearTestOverride(ServerConfig.BINDING_LEATHER_SALVAGE);
-            LeatherSalvage.rewrite(h.getLevel().getRecipeManager());
+            LeatherSalvage.rewrite(h.getLevel().getRecipeManager(), h.getLevel().registryAccess());
         }
-        ResourceLocation reapplied = ForgeRegistries.ITEMS.getKey(recipe.getOutputs().get(0).getStack().getItem());
-        h.assertTrue(ResourceLocation.tryParse("immersive_tanning:binding_leather").equals(reapplied),
+        ResourceLocation reapplied = BuiltInRegistries.ITEM.getKey(recipe.getOutputs().get(0).stack().getItem());
+        h.assertTrue(ResourceLocation.fromNamespaceAndPath("immersive_tanning", "binding_leather").equals(reapplied),
                 "Toggling back ON re-applies binding_leather cleanly");
         h.succeed();
     }

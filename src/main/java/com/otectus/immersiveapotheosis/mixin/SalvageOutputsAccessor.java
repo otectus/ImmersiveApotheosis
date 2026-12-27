@@ -1,6 +1,6 @@
 package com.otectus.immersiveapotheosis.mixin;
 
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingRecipe;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingRecipe;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Mutable;
 import org.spongepowered.asm.mixin.gen.Accessor;

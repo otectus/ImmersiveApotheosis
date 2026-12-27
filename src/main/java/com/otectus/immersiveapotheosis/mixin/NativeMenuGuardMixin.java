@@ -3,9 +3,9 @@ package com.otectus.immersiveapotheosis.mixin;
 import com.otectus.immersiveapotheosis.session.AdapterScope;
 import com.otectus.immersiveapotheosis.station.StationRules;
 import com.otectus.immersiveapotheosis.world.StationKind;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingMenu;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
+import dev.shadowsoffire.apotheosis.socket.gem.cutting.GemCuttingMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Mixin(value = {SalvagingMenu.class, GemCuttingMenu.class, AugmentingMenu.class}, remap = false)
 public abstract class NativeMenuGuardMixin {
 
-    @Inject(method = {"clickMenuButton", "m_6366_"}, at = @At("HEAD"), cancellable = true, remap = false)
+    @Inject(method = "clickMenuButton", at = @At("HEAD"), cancellable = true, remap = false)
     private void immersiveapotheosis$guardNativeButton(Player player, int id, CallbackInfoReturnable<Boolean> cir) {
         if (!(player instanceof ServerPlayer sp)) return;
         ServerLevel level = sp.serverLevel();

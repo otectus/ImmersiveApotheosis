@@ -14,18 +14,17 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.event.OnDatapackSyncEvent;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingDeathEvent;
-import net.minecraftforge.event.entity.player.PlayerContainerEvent;
-import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.event.level.ChunkEvent;
-import net.minecraftforge.event.server.ServerStoppingEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.server.ServerLifecycleHooks;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.OnDatapackSyncEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerContainerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.Optional;
 
@@ -33,10 +32,10 @@ import java.util.Optional;
  * Server lifecycle event handler for station claims, idle leases, damage/death/logout/container interruption,
  * chunk unload settlement, datapack reload epoch invalidation, and clean shutdown.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class StationLifecycle {
 
-    /** Optional hook invoked every server tick for active work sessions (wired in Phase 1D). */
+    /** Optional hook invoked every server tick for active work sessions. */
     @FunctionalInterface
     public interface WorkTicker {
         void tick(MinecraftServer server, ServerLevel level, ServerPlayer player, StationSession session);
@@ -49,9 +48,8 @@ public final class StationLifecycle {
     }
 
     @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
         if (server == null) return;
         if (ClaimManager.activeCount() == 0) return;
 
@@ -79,9 +77,9 @@ public final class StationLifecycle {
             }
 
             // Reach check
-            double reach = Math.min(maxConfigReach, player.getBlockReach());
+            double reach = Math.min(maxConfigReach, player.blockInteractionRange());
             Vec3 center = Vec3.atCenterOf(session.pos());
-            if (!player.canReach(session.pos(), 0.0) || player.getEyePosition().distanceToSqr(center) > (reach + 1.0) * (reach + 1.0)) {
+            if (!player.canInteractWithBlock(session.pos(), 0.0) || player.getEyePosition().distanceToSqr(center) > (reach + 1.0) * (reach + 1.0)) {
                 StationController.interruptSession(server, session, StationReason.TOO_FAR);
                 continue;
             }
@@ -128,8 +126,8 @@ public final class StationLifecycle {
     }
 
     @SubscribeEvent
-    public static void onPlayerDamage(LivingDamageEvent event) {
-        if (event.getAmount() > 0F && event.getEntity() instanceof ServerPlayer player) {
+    public static void onPlayerDamage(LivingDamageEvent.Post event) {
+        if (event.getNewDamage() > 0F && event.getEntity() instanceof ServerPlayer player) {
             if (ClaimManager.byPlayer(player.getUUID()).isPresent()) {
                 StationController.interruptPlayer(player.getServer(), player.getUUID(), StationReason.INTERRUPTED);
             }

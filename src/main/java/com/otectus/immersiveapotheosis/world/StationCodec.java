@@ -1,12 +1,16 @@
 package com.otectus.immersiveapotheosis.world;
 
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.server.ServerLifecycleHooks;
 
 import javax.annotation.Nullable;
 import java.io.DataOutput;
@@ -16,26 +20,46 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Predicate;
 
 /**
- * Exact NBT codec for schema v1 {@link StationRecord} under {@code ForgeData["immersive_apotheosis:station"]}.
+ * Exact NBT codec for schema v1 {@link StationRecord} under {@code NeoForgeData["immersive_apotheosis:station"]}.
  * Preserves unknown future schemas byte-for-byte and quarantines malformed records without erasing native slots.
  */
 public final class StationCodec {
 
-    /** Hook for pure unit tests without a running Forge registry. */
+    private static volatile HolderLookup.Provider fallbackRegistries;
+
+    /** Hook for pure unit tests without a running registry. */
     public static Predicate<ResourceLocation> itemExistsCheck = id -> {
         try {
-            return ForgeRegistries.ITEMS != null && ForgeRegistries.ITEMS.containsKey(id);
+            return BuiltInRegistries.ITEM.containsKey(id);
         } catch (Throwable t) {
             return true;
         }
     };
 
+    public static HolderLookup.Provider defaultRegistries() {
+        try {
+            MinecraftServer server = ServerLifecycleHooks.getCurrentServer();
+            if (server != null) return server.registryAccess();
+        } catch (Throwable ignored) {}
+        HolderLookup.Provider fb = fallbackRegistries;
+        if (fb == null) {
+            fb = RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+            fallbackRegistries = fb;
+        }
+        return fb;
+    }
+
     public static CompoundTag save(StationRecord record) {
+        return save(record, defaultRegistries());
+    }
+
+    public static CompoundTag save(StationRecord record, HolderLookup.Provider registries) {
         if (record.rawUnknown() != null && record.schema() > StationRecord.CURRENT_SCHEMA) {
             return record.rawUnknown().copy();
         }
@@ -59,7 +83,7 @@ public final class StationCodec {
             CompoundTag rt = new CompoundTag();
             rt.putString("Role", e.role().id);
             rt.putInt("Index", e.index());
-            rt.put("Stack", e.stack().save(new CompoundTag()));
+            rt.put("Stack", e.stack().save(registries));
             rt.putLong("Placed", e.placed());
             rolesTag.add(rt);
         }
@@ -77,7 +101,7 @@ public final class StationCodec {
         }
 
         if (record.tx() != null) {
-            tag.put("Tx", saveTx(record.tx()));
+            tag.put("Tx", saveTx(record.tx(), registries));
         }
 
         if (record.lastTx() != null) tag.putUUID("LastTx", record.lastTx());
@@ -93,7 +117,7 @@ public final class StationCodec {
         return tag;
     }
 
-    private static CompoundTag saveTx(StationRecord.TxRecord tx) {
+    private static CompoundTag saveTx(StationRecord.TxRecord tx, HolderLookup.Provider registries) {
         CompoundTag t = new CompoundTag();
         t.putUUID("Id", tx.id());
         t.putString("Op", tx.op().id);
@@ -106,7 +130,7 @@ public final class StationCodec {
         t.putInt("Points", tx.points());
         if (tx.recipe() != null) t.putString("Recipe", tx.recipe().toString());
         t.putInt("Choice", tx.choice());
-        if (!tx.outcome().isEmpty()) t.put("Outcome", tx.outcome().save(new CompoundTag()));
+        if (!tx.outcome().isEmpty()) t.put("Outcome", tx.outcome().save(registries));
 
         ListTag failList = new ListTag();
         for (StationRecord.FailureEntry fe : tx.failure()) {
@@ -115,7 +139,7 @@ public final class StationCodec {
             f.putInt("Index", fe.index());
             f.putString("Action", fe.action().id);
             f.putInt("Count", fe.count());
-            if (!fe.stack().isEmpty()) f.put("Stack", fe.stack().save(new CompoundTag()));
+            if (!fe.stack().isEmpty()) f.put("Stack", fe.stack().save(registries));
             failList.add(f);
         }
         t.put("Failure", failList);
@@ -123,7 +147,7 @@ public final class StationCodec {
         ListTag rangeList = new ListTag();
         for (StationRecord.SalvageRange sr : tx.ranges()) {
             CompoundTag r = new CompoundTag();
-            r.put("Stack", sr.stack().save(new CompoundTag()));
+            r.put("Stack", sr.stack().save(registries));
             r.putInt("Min", sr.min());
             r.putInt("Max", sr.max());
             r.putInt("Source", sr.source());
@@ -138,11 +162,15 @@ public final class StationCodec {
         return t;
     }
 
+    public static StationRecord load(CompoundTag tag, StationKind expectedKind, long gameTime) {
+        return load(tag, expectedKind, gameTime, defaultRegistries());
+    }
+
     /**
      * Loads and validates a saved compound against {@code expectedKind}.
      * Unknown schemas or corrupted data return a QUARANTINED record preserving the raw tag untouched.
      */
-    public static StationRecord load(CompoundTag tag, StationKind expectedKind, long gameTime) {
+    public static StationRecord load(CompoundTag tag, StationKind expectedKind, long gameTime, HolderLookup.Provider registries) {
         if (tag == null || tag.isEmpty()) {
             return StationRecord.empty(expectedKind, (byte) 2);
         }
@@ -204,7 +232,7 @@ public final class StationCodec {
                     return StationRecord.quarantined(expectedKind, "duplicate_role:" + key, tag, gameTime);
                 }
                 CompoundTag stackTag = rt.getCompound("Stack");
-                ItemStack stack = readValidatedStack(stackTag);
+                ItemStack stack = readValidatedStack(stackTag, registries);
                 if (stack == null) {
                     return StationRecord.quarantined(expectedKind, "invalid_role_stack:" + key, tag, gameTime);
                 }
@@ -229,7 +257,7 @@ public final class StationCodec {
 
         StationRecord.TxRecord tx = null;
         if (tag.contains("Tx", Tag.TAG_COMPOUND)) {
-            tx = loadTx(tag.getCompound("Tx"));
+            tx = loadTx(tag.getCompound("Tx"), registries);
             if (tx == null) {
                 return StationRecord.quarantined(expectedKind, "malformed_tx", tag, gameTime);
             }
@@ -256,7 +284,7 @@ public final class StationCodec {
     }
 
     @Nullable
-    private static StationRecord.TxRecord loadTx(CompoundTag t) {
+    private static StationRecord.TxRecord loadTx(CompoundTag t, HolderLookup.Provider registries) {
         if (!t.hasUUID("Id")) return null;
         StationRecord.Op op = StationRecord.Op.byName(t.getString("Op"));
         StationRecord.TxStatus status = StationRecord.TxStatus.byName(t.getString("Status"));
@@ -272,7 +300,7 @@ public final class StationCodec {
         ResourceLocation recipe = t.contains("Recipe", Tag.TAG_STRING) ? ResourceLocation.tryParse(t.getString("Recipe")) : null;
         ItemStack outcome = ItemStack.EMPTY;
         if (t.contains("Outcome", Tag.TAG_COMPOUND)) {
-            outcome = readValidatedStack(t.getCompound("Outcome"));
+            outcome = readValidatedStack(t.getCompound("Outcome"), registries);
             if (outcome == null) return null;
         }
 
@@ -290,7 +318,7 @@ public final class StationCodec {
                 ItemStack stack = ItemStack.EMPTY;
                 if (f.contains("Stack", Tag.TAG_COMPOUND)) {
                     if (action == StationRecord.FailureAction.CONSUME || action == StationRecord.FailureAction.KEEP) return null;
-                    stack = readValidatedStack(f.getCompound("Stack"));
+                    stack = readValidatedStack(f.getCompound("Stack"), registries);
                     if (stack == null) return null;
                 }
                 failure.add(new StationRecord.FailureEntry(role, index, action, count, stack));
@@ -304,7 +332,7 @@ public final class StationCodec {
             for (int i = 0; i < rl.size(); i++) {
                 CompoundTag r = rl.getCompound(i);
                 if (!r.contains("Stack", Tag.TAG_COMPOUND)) return null;
-                ItemStack stack = readValidatedStack(r.getCompound("Stack"));
+                ItemStack stack = readValidatedStack(r.getCompound("Stack"), registries);
                 int min = r.getInt("Min");
                 int max = r.getInt("Max");
                 int source = r.getInt("Source");
@@ -321,18 +349,25 @@ public final class StationCodec {
                 t.getByte("Bypass") != 0, Math.max(1, t.getInt("ReceiptVersion")));
     }
 
-    /** Validates item registry presence and positive legal count before constructing ItemStack. */
     @Nullable
     public static ItemStack readValidatedStack(CompoundTag stackTag) {
+        return readValidatedStack(stackTag, defaultRegistries());
+    }
+
+    /** Validates item registry presence and positive legal count before constructing ItemStack. */
+    @Nullable
+    public static ItemStack readValidatedStack(CompoundTag stackTag, HolderLookup.Provider registries) {
         if (!stackTag.contains("id", Tag.TAG_STRING)) return null;
         ResourceLocation itemId = ResourceLocation.tryParse(stackTag.getString("id"));
         if (itemId == null) return null;
         if ("minecraft:air".equals(itemId.toString())) return ItemStack.EMPTY;
         if (!itemExistsCheck.test(itemId)) return null;
-        int rawCount = stackTag.contains("Count", Tag.TAG_ANY_NUMERIC) ? stackTag.getInt("Count") : 0;
+        int rawCount = stackTag.contains("count", Tag.TAG_ANY_NUMERIC) ? stackTag.getInt("count") : 0;
         if (rawCount <= 0) return null;
         try {
-            ItemStack stack = ItemStack.of(stackTag);
+            Optional<ItemStack> parsed = ItemStack.parse(registries, stackTag);
+            if (parsed.isEmpty()) return null;
+            ItemStack stack = parsed.get();
             if (stack.isEmpty()) return null;
             int max = Math.max(1, stack.getMaxStackSize());
             if (stack.getCount() <= 0 || stack.getCount() > max) return null;

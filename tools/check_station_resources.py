@@ -23,9 +23,9 @@ STATION_SHEETS = ("inlay", "marks", "feedback", "tools")
 
 EXPECTED_AFFIX_COUNTS = {
     "amulet": 13,
-    "bracelet": 11,
+    "bracelet": 12,
     "circlet": 15,
-    "ring": 11,
+    "ring": 13,
 }
 
 REQUIRED_LANG_PREFIXES = {
@@ -170,13 +170,16 @@ def main():
         for f in files:
             try:
                 d = json.loads(f.read_text(encoding="utf-8"))
-                if d.get("types") != [f"immersive_apotheosis:{form}"]:
-                    errors.append(f"Wrong types in {f.relative_to(ROOT)}: {d.get('types')}")
+                cats = d.get("categories") if "categories" in d else d.get("types")
+                if cats != [f"immersive_apotheosis:{form}"]:
+                    errors.append(f"Wrong categories/types in {f.relative_to(ROOT)}: {cats}")
+                if "definition" not in d:
+                    errors.append(f"Missing definition block in {f.relative_to(ROOT)}")
             except Exception as e:
                 errors.append(f"Invalid JSON in {f.relative_to(ROOT)}: {e}")
 
-    # 2. Check polishing dust tag (§6.1)
-    tag_file = RES / "data/immersive_jewelry/tags/items/polishing_dusts.json"
+    # 2. Check polishing dust tag (§6.1, singular 1.21.1 folder)
+    tag_file = RES / "data/immersive_jewelry/tags/item/polishing_dusts.json"
     if not tag_file.is_file():
         errors.append(f"Missing {tag_file.relative_to(ROOT)}")
 
@@ -252,8 +255,12 @@ def main():
                 names = set(zf.namelist())
                 if "assets/immersive_apotheosis/textures/station/burnished.png" not in names:
                     errors.append("Production jar missing burnished station support texture")
-                if "immersive_apotheosis.refmap.json" not in names:
-                    errors.append("Production jar missing immersive_apotheosis.refmap.json")
+                if "META-INF/neoforge.mods.toml" not in names:
+                    errors.append("Production jar missing META-INF/neoforge.mods.toml")
+                if "META-INF/mods.toml" in names:
+                    errors.append("Production jar still contains legacy META-INF/mods.toml")
+                if "data/immersive_jewelry/tags/item/polishing_dusts.json" not in names:
+                    errors.append("Production jar missing singular data/immersive_jewelry/tags/item/polishing_dusts.json")
                 for forbidden in FORBIDDEN_IN_PROD_JAR:
                     hits = [n for n in names if n.endswith("/" + forbidden) or n == forbidden]
                     if hits:

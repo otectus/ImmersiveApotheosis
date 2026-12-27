@@ -8,24 +8,22 @@ import com.otectus.immersivejewelry.api.effect.EffectDescription;
 import com.otectus.immersivejewelry.api.effect.JewelryContext;
 import com.otectus.immersivejewelry.api.effect.JewelryEffect;
 import com.otectus.immersivejewelry.api.effect.JewelryHook;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixInstance;
-import net.minecraft.world.entity.Entity;
+import dev.shadowsoffire.apotheosis.affix.AffixInstance;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
-import net.minecraftforge.event.entity.living.LivingDamageEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.level.BlockEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -38,13 +36,14 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
             JewelryHook.DAMAGE_TAKEN, JewelryHook.BLOCK_BREAK, JewelryHook.PROJECTILE_FIRED);
 
     private static final AtomicBoolean LOGGED_CURIOS_FALLBACK = new AtomicBoolean(false);
+    private static final ThreadLocal<Boolean> IN_OUTGOING_HOOK = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
-    private record AppliedMod(Attribute attribute, UUID id) {}
+    private record AppliedMod(Holder<Attribute> attribute, ResourceLocation id) {}
 
     private final WornAffixes worn;
     private final List<WornAffixes.Mod> modifiers;
     private final boolean runsHooks;
-    /** Exact applied modifier UUIDs per (playerUUID + ":" + slot) so reload/replace removes every prior UUID once. */
+    /** Exact applied modifier IDs per (playerUUID + ":" + slot) so reload/replace removes every prior ID once. */
     private final Map<String, List<AppliedMod>> appliedBySlot = new ConcurrentHashMap<>();
 
     ApotheosisJewelryEffect(WornAffixes worn) {
@@ -68,8 +67,18 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
         // Shown by the hub's own tooltip section (client/JewelryAffixTooltip), from the same WornAffixes resolution.
     }
 
-    private static UUID uuid(JewelryContext ctx, int index) {
-        return UUID.nameUUIDFromBytes(("immersive_apotheosis:" + ctx.slot() + "/" + index).getBytes(StandardCharsets.UTF_8));
+    private static ResourceLocation modifierId(JewelryContext ctx, int index) {
+        String rawSlot = String.valueOf(ctx.slot()).toLowerCase(Locale.ROOT);
+        StringBuilder clean = new StringBuilder(rawSlot.length());
+        for (int i = 0; i < rawSlot.length(); i++) {
+            char c = rawSlot.charAt(i);
+            if ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '-' || c == '.' || c == '/') {
+                clean.append(c);
+            } else {
+                clean.append('_');
+            }
+        }
+        return ImmersiveApotheosis.id("jewelry/" + clean + "/" + index);
     }
 
     private static String slotKey(JewelryContext ctx) {
@@ -78,16 +87,16 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
 
     @Override
     public void onEquip(JewelryContext ctx) {
-        onUnequip(ctx); // Always clean any stale UUIDs before applying new transient modifiers.
+        onUnequip(ctx); // Always clean any stale modifier IDs before applying new transient modifiers.
         if (!BridgeBootstrap.active("immersive_jewelry")) return;
         List<AppliedMod> applied = new ArrayList<>(modifiers.size());
         for (int i = 0; i < modifiers.size(); i++) {
             WornAffixes.Mod m = modifiers.get(i);
             AttributeInstance instance = ctx.player().getAttribute(m.attribute());
             if (instance == null) continue;
-            UUID id = uuid(ctx, i);
+            ResourceLocation id = modifierId(ctx, i);
             instance.removeModifier(id);
-            instance.addTransientModifier(new AttributeModifier(id, "Immersive Apotheosis", m.amount(), m.operation()));
+            instance.addTransientModifier(new AttributeModifier(id, m.amount(), m.operation()));
             applied.add(new AppliedMod(m.attribute(), id));
         }
         if (!applied.isEmpty()) {
@@ -108,33 +117,37 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
         // Fallback cleanup if unequip is called on a freshly reconstructed instance.
         for (int i = 0; i < modifiers.size(); i++) {
             AttributeInstance instance = ctx.player().getAttribute(modifiers.get(i).attribute());
-            if (instance != null) instance.removeModifier(uuid(ctx, i));
+            if (instance != null) instance.removeModifier(modifierId(ctx, i));
         }
     }
 
     @Override
-    public void onOutgoingDamage(JewelryContext ctx, LivingHurtEvent event) {
-        if (!runsHooks) return;
-        for (AffixInstance a : worn.active()) a.doPostAttack(ctx.player(), event.getEntity());
-        worn.gems().doPostAttack(ctx.player(), event.getEntity());
+    public void onOutgoingDamage(JewelryContext ctx, LivingDamageEvent.Pre event) {
+        if (!runsHooks || Boolean.TRUE.equals(IN_OUTGOING_HOOK.get())) return;
+        IN_OUTGOING_HOOK.set(Boolean.TRUE);
+        try {
+            for (AffixInstance a : worn.active()) a.doPostAttack(ctx.player(), event.getEntity());
+            worn.gems().doPostAttack(ctx.player(), event.getEntity());
+        } finally {
+            IN_OUTGOING_HOOK.set(Boolean.FALSE);
+        }
     }
 
     @Override
-    public void onIncomingDamage(JewelryContext ctx, LivingHurtEvent event) {
+    public void onIncomingDamage(JewelryContext ctx, LivingDamageEvent.Pre event) {
         if (!runsHooks) return;
-        float amount = event.getAmount();
+        float amount = event.getNewDamage();
         for (AffixInstance a : worn.active()) amount = a.onHurt(event.getSource(), ctx.player(), amount);
         amount = worn.gems().onHurt(event.getSource(), ctx.player(), amount);
-        event.setAmount(amount);
+        event.setNewDamage(amount);
     }
 
     @Override
-    public void onDamageTaken(JewelryContext ctx, LivingDamageEvent event) {
+    public void onDamageTaken(JewelryContext ctx, LivingDamageEvent.Post event) {
         if (!runsHooks) return;
-        Entity attacker = event.getSource().getEntity();
-        if (attacker == null) return;
-        for (AffixInstance a : worn.active()) a.doPostHurt(ctx.player(), attacker);
-        worn.gems().doPostHurt(ctx.player(), attacker);
+        if (event.getSource() == null) return;
+        for (AffixInstance a : worn.active()) a.doPostHurt(ctx.player(), event.getSource());
+        worn.gems().doPostHurt(ctx.player(), event.getSource());
     }
 
     @Override
@@ -147,9 +160,8 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
     @Override
     public void onProjectileFired(JewelryContext ctx, Projectile projectile) {
         if (!runsHooks) return;
-        if (!(projectile instanceof AbstractArrow arrow)) return;
-        for (AffixInstance a : worn.active()) a.onArrowFired(ctx.player(), arrow);
-        worn.gems().onArrowFired(ctx.player(), arrow);
+        for (AffixInstance a : worn.active()) a.onProjectileFired(ctx.player(), projectile);
+        worn.gems().onProjectileFired(ctx.player(), projectile);
     }
 
     /** The modifiers this effect applies (tests). */

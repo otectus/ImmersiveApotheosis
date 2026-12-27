@@ -31,12 +31,12 @@ public final class StationHints {
     @Nullable
     static StationRecord.Role receiver(StationKind kind, ItemStack held, @Nullable StationViewS2C view) {
         if (held.isEmpty() || !StationCache.rules().adventure()) return null;
-        var item = net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(held.getItem());
+        var item = net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(held.getItem());
         if (item == null) return null;
         return switch (kind) {
             case SIMPLE_REFORGING, REFORGING -> {
                 if (item.toString().equals("apotheosis:sigil_of_rebirth")) yield StationRecord.Role.REBIRTH;
-                var rarity = dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry.getMaterialRarity(held.getItem());
+                var rarity = dev.shadowsoffire.apotheosis.loot.RarityRegistry.getMaterialRarity(held.getItem());
                 yield rarity != null && rarity.isBound() ? StationRecord.Role.MATERIAL : StationRecord.Role.TARGET;
             }
             case SALVAGING -> StationRecord.Role.BATCH;
@@ -44,7 +44,7 @@ public final class StationHints {
                     ? StationRecord.Role.ENHANCEMENT : StationRecord.Role.TARGET;
             case GEM_CUTTING -> {
                 if (item.toString().equals("apotheosis:gem_dust")) yield StationRecord.Role.DUST;
-                if (!(held.getItem() instanceof dev.shadowsoffire.apotheosis.adventure.socket.gem.GemItem)) yield StationRecord.Role.MATERIAL;
+                if (!(held.getItem() instanceof dev.shadowsoffire.apotheosis.socket.gem.GemItem)) yield StationRecord.Role.MATERIAL;
                 yield view != null && view.views().stream().anyMatch(r -> r.role()==StationRecord.Role.GEM)
                         ? StationRecord.Role.TWIN : StationRecord.Role.GEM;
             }

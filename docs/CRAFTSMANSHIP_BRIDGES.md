@@ -16,7 +16,7 @@ Player-crafted high-quality equipment always leaves room for gems through guaran
 To prevent dungeon loot drops and villager trades from receiving free craftsman sockets, each sister-mod bridge enforces strict maker checks:
 
 - **Immersive Smithing (`sockets.smithing`):** Must carry valid `QualityData` (*Fine* or *Masterwork*), must **not** be Faulty, and must carry a player **Maker's Mark** (`MakersMark.get(stack)`).
-- **Immersive Tanning (`sockets.tanning`):** Must carry bench `LeatherworkData` (*Fine* or *Masterwork*) stitched by a player at the tanning bench (`ImmersiveTanningAPI.playerMade`). Villager-crafted leather armor (including named MCA villagers) carries a crafter name string without a player bench record, so it receives no socket floor.
+- **Immersive Tanning (`sockets.tanning`):** Must carry bench `LeatherworkData` (*Fine* or *Masterwork*) stitched by a player at the tanning bench (`ImmersiveTanningAPI.playerMade`). Villager-crafted leather armor carries a crafter name string without a player bench record, so it receives no socket floor.
 - **Immersive Jewelry (`sockets.jewelry`):** Must carry `JewelryData` with a non-null `maker` name, and jewelry categories must be enabled. Because Jewelry's workmanship scale has an extra tier, both *Fine* and *Exceptional* map to the Fine floor (`1`), while *Masterwork* maps to the Masterwork floor (`2`). Note that `jewelry.maxSockets` (default `1`) caps jewelry sockets after all floors run—raise `jewelry.maxSockets` in [Configuration](CONFIGURATION.md#jewelry) if you want Masterwork jewelry to keep `2` sockets.
 
 ### Key rules of socket floors
@@ -25,7 +25,7 @@ To prevent dungeon loot drops and villager trades from receiving free craftsman 
 - **Idempotent across reforging.** Apotheosis reforging writes `max(rolled, getSockets())` back to the item. Because the craft guarantee is a minimum floor rather than `+1` / `+2`, reforging an item repeatedly never inflates its socket count beyond Apotheosis's normal limits.
 - **Counts toward Sigils of Socketing.** Floor sockets count toward Apotheosis's Sigil of Socketing ceiling, so forging a Masterwork weapon saves Sigils of Socketing rather than stacking past the cap.
 - **Valid Apotheosis gear categories only.** Items whose Apotheosis `LootCategory` resolves to `NONE` never receive a socket floor.
-- **Evaluated live, never baked into item NBT.** `SocketFloors` listens to `GetItemSocketsEvent` (`EventPriority.LOW`) without mutating item tags. Changing `fineFloor`, `masterworkFloor`, or toggling `sockets.enabled` updates every qualifying item immediately with no item migration required.
+- **Evaluated live, never baked into item components.** `SocketFloors` listens to `GetItemSocketsEvent` (`EventPriority.LOW`) without mutating item data components. Changing `fineFloor`, `masterworkFloor`, or toggling `sockets.enabled` updates every qualifying item immediately with no item migration required.
 
 ---
 
@@ -44,7 +44,7 @@ Melting equipment in Immersive Smithing's **Smith's Forge** reclaims its metal a
 Immersive Tanning routes usable leather through the Tanner's Rack rather than handing out finished vanilla leather directly.
 
 - When `tanning.bindingLeatherSalvage` is `true` (default), `LeatherSalvage` inspects loaded Apotheosis `SalvagingRecipe` entries on server start (`ServerStartedEvent`) and whole-server datapack reloads (`OnDatapackSyncEvent`, `/reload`).
-- Any salvaging recipe outputting `minecraft:leather`—in default Apotheosis `7.4.8`, all four horse armor salvaging recipes (`apotheosis:salvaging/leather_horse_armor`, `iron_horse_armor`, `golden_horse_armor`, and `diamond_horse_armor`) plus any custom leather-yielding salvage recipes—is rebuilt through `SalvagingRecipe.OutputData.CODEC` to output `immersive_tanning:binding_leather` with the **exact same `[min, max]` count range** and stack NBT.
+- Any salvaging recipe outputting `minecraft:leather`—in default Apotheosis `8.9.1`, `apotheosis:salvaging/other/leather_armor` and `apotheosis:salvaging/other/leather_horse_armor`, plus any custom leather-yielding salvage recipes—is rewritten to output `immersive_tanning:binding_leather` with the **exact same `[min, max]` count range** and stack components.
 - Because the rewrite executes before datapack sync packets are sent to clients, both players and **JEI** display the Binding Leather output automatically.
 - If you toggle `tanning.bindingLeatherSalvage` while a server is running, run `/reload` to apply or revert the recipe replacement, and check `/immersiveapotheosis report` to view the exact list of rewritten recipe IDs.
 
@@ -52,6 +52,6 @@ Immersive Tanning routes usable leather through the Tanner's Rack rather than ha
 
 ## Immersive Jewelry: Gem dust polishing
 
-Immersive Jewelry uses `#immersive_jewelry:polishing_dusts` ingredients to craft **Polishing Compound**. Immersive Apotheosis ships `data/immersive_jewelry/tags/items/polishing_dusts.json`, adding `apotheosis:gem_dust` (marked optional with `"required": false`) to `#immersive_jewelry:polishing_dusts`.
+Immersive Jewelry uses `#immersive_jewelry:polishing_dusts` ingredients to craft **Polishing Compound**. Immersive Apotheosis ships `data/immersive_jewelry/tags/item/polishing_dusts.json` (1.21.1 singular `tags/item/`), adding `apotheosis:gem_dust` (marked optional with `"required": false`) to `#immersive_jewelry:polishing_dusts`.
 
 This connects excess Apotheosis **Gem Dust** from salvaging directly back into Immersive Jewelry's lapidary and polishing loop alongside Jewelry's own Gem Grit.

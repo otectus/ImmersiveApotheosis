@@ -1,6 +1,6 @@
 package com.otectus.immersiveapotheosis.mixin;
 
-import dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu;
+import dev.shadowsoffire.apotheosis.affix.salvaging.SalvagingMenu;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import org.spongepowered.asm.mixin.Mixin;

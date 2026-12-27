@@ -4,8 +4,10 @@ import com.otectus.immersiveapotheosis.minigame.Performance;
 import com.otectus.immersiveapotheosis.minigame.ShortSeverSimulation;
 import com.otectus.immersiveapotheosis.minigame.WorkInput;
 import com.otectus.immersiveapotheosis.station.SalvagePlan;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
@@ -23,9 +25,9 @@ class SalvagePackingTest {
     @Test
     void independentRangesEvaluateScoreAndMinimumWithoutDroppingZeroMinOrTags() {
         ItemStack taggedA = new ItemStack(Items.IRON_INGOT);
-        taggedA.getOrCreateTag().putString("Tag", "A");
+        CustomData.update(DataComponents.CUSTOM_DATA, taggedA, tag -> tag.putString("Tag", "A"));
         ItemStack taggedB = new ItemStack(Items.IRON_INGOT);
-        taggedB.getOrCreateTag().putString("Tag", "B");
+        CustomData.update(DataComponents.CUSTOM_DATA, taggedB, tag -> tag.putString("Tag", "B"));
 
         List<StationRecord.SalvageRange> ranges = List.of(
                 new StationRecord.SalvageRange(taggedA, 0, 4, 0, 0),
@@ -37,9 +39,9 @@ class SalvagePackingTest {
         List<ItemStack> minOut = SalvagePlan.evaluateMinimum(ranges);
         assertEquals(2, minOut.size());
         assertEquals(1, minOut.get(0).getCount());
-        assertEquals("B", minOut.get(0).getTag().getString("Tag"));
+        assertEquals("B", minOut.get(0).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString("Tag"));
         assertEquals(2, minOut.get(1).getCount());
-        assertEquals("A", minOut.get(1).getTag().getString("Tag"));
+        assertEquals("A", minOut.get(1).getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getString("Tag"));
 
         // Score 100 (maximum): 4 + 4 + 2, fixed output stays exactly 2!
         List<ItemStack> maxOut = SalvagePlan.evaluatePerformed(ranges, 100.0);

@@ -12,7 +12,13 @@ import com.otectus.immersiveapotheosis.minigame.WorkInput;
 import com.otectus.immersiveapotheosis.minigame.WorkResult;
 import com.otectus.immersiveapotheosis.minigame.WorkSimulation;
 import com.otectus.immersiveapotheosis.minigame.WorkStage;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.GemItem;
+import dev.shadowsoffire.apotheosis.socket.gem.UnsocketedGem;
+import com.otectus.immersiveapotheosis.station.CuttingPlan;
 import com.otectus.immersiveapotheosis.session.ClaimManager;
 import com.otectus.immersiveapotheosis.session.InputSequence;
 import com.otectus.immersiveapotheosis.session.Permissions;
@@ -34,14 +40,10 @@ import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationRouter;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
 import com.otectus.immersiveapotheosis.world.StationZone;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemItem;
 import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -49,7 +51,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
@@ -738,8 +739,7 @@ public final class StationWorkHandler implements StationController.SyncBridge {
 
     /** Builds a redacted cosmetic item projection with zero raw NBT (§2.5). */
     public static StationWire.VisibleRole projectStack(StationRecord.Role role, int index, ItemStack stack) {
-        ResourceLocation itemId = ForgeRegistries.ITEMS.getKey(stack.getItem());
-        if (itemId == null) itemId = new ResourceLocation("minecraft", "air");
+        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
         int damagePermille = stack.isDamageableItem() && stack.getMaxDamage() > 0
                 ? Math.max(0, Math.min(1000, (int) Math.round(stack.getDamageValue() * 1000.0 / stack.getMaxDamage())))
                 : 0;
@@ -751,9 +751,11 @@ public final class StationWorkHandler implements StationController.SyncBridge {
         if (ImmersiveApotheosis.adventureEnabled()) {
             if (stack.getItem() instanceof GemItem) {
                 model = StationWire.VisibleRole.MODEL_GEM;
-                GemInstance gi = GemInstance.unsocketed(stack);
-                if (gi.gem().isBound()) gemId = gi.gem().getId();
-                if (gi.rarity().isBound()) rarityId = gi.rarity().getId();
+                UnsocketedGem gi = UnsocketedGem.of(stack);
+                if (gi.isValid()) {
+                    if (gi.gem().isBound()) gemId = gi.gem().getId();
+                    rarityId = CuttingPlan.purityId(gi.purity());
+                }
             } else {
                 var matRarity = RarityRegistry.getMaterialRarity(stack.getItem());
                 if (matRarity != null && matRarity.isBound()) {
@@ -774,11 +776,11 @@ public final class StationWorkHandler implements StationController.SyncBridge {
     }
 
     private static boolean isSigil(ItemStack stack) {
-        return stack.is(Adventure.Items.SIGIL_OF_SOCKETING.get())
-                || stack.is(Adventure.Items.SIGIL_OF_WITHDRAWAL.get())
-                || stack.is(Adventure.Items.SIGIL_OF_REBIRTH.get())
-                || stack.is(Adventure.Items.SIGIL_OF_ENHANCEMENT.get())
-                || stack.is(Adventure.Items.SIGIL_OF_UNNAMING.get());
+        return stack.is(Apoth.Items.SIGIL_OF_SOCKETING.value())
+                || stack.is(Apoth.Items.SIGIL_OF_WITHDRAWAL.value())
+                || stack.is(Apoth.Items.SIGIL_OF_REBIRTH.value())
+                || stack.is(Apoth.Items.SIGIL_OF_ENHANCEMENT.value())
+                || stack.is(Apoth.Items.SIGIL_OF_UNNAMING.value());
     }
 
     @Override

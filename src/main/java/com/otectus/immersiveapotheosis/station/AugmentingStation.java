@@ -8,16 +8,16 @@ import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.affix.augmenting.AugmentingMenu;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.event.PlayLevelSoundEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.PlayLevelSoundEvent;
 
 import javax.annotation.Nullable;
 import java.util.List;
@@ -26,10 +26,10 @@ import java.util.UUID;
 /**
  * Hands-on Augmenting Table adapter (§3.5).
  * Executes native {@code AugmentingMenu#clickMenuButton(player, (index << 1) | modeBit)} exactly once at BINDING,
- * seals the changed item in {@code Tx.Outcome} (omitted from view packets until settlement), and guarantees
- * delivery of the paid item even on interruption.
+ * honors Apotheosis 8.x's configured sigil + XP costs, seals the changed item in {@code Tx.Outcome}
+ * (omitted from view packets until settlement), and guarantees delivery of the paid item even on interruption.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class AugmentingStation implements StationAdapter {
     public static final AugmentingStation INSTANCE = new AugmentingStation();
 
@@ -39,9 +39,7 @@ public final class AugmentingStation implements StationAdapter {
     @SubscribeEvent
     public static void onPlayLevelSound(PlayLevelSoundEvent event) {
         if (event.getLevel() != null && !event.getLevel().isClientSide() && AdapterScope.isSuppressingBindSound()) {
-            if (event.isCancelable()) {
-                event.setCanceled(true);
-            }
+            event.setCanceled(true);
         }
     }
 
@@ -73,7 +71,7 @@ public final class AugmentingStation implements StationAdapter {
                 yield DepositPlan.toRole(StationRecord.Role.TARGET, 0, 1);
             }
             case ENHANCEMENT -> {
-                if (!held.is(Adventure.Items.SIGIL_OF_ENHANCEMENT.get())) {
+                if (!held.is(Apoth.Items.SIGIL_OF_ENHANCEMENT.value())) {
                     yield DepositPlan.rejected(StationReason.WRONG_ITEM);
                 }
                 ItemStack existing = host.getNativeCopy(0);
@@ -114,7 +112,8 @@ public final class AugmentingStation implements StationAdapter {
             return BindResult.fail(StationReason.NO_CHOICE);
         }
         int modeBit = fresh.mode() == StationRecord.Mode.REROLL ? AugmentingMenu.REROLL : AugmentingMenu.UPGRADE;
-        int expectedCost = modeBit == AugmentingMenu.REROLL ? AugmentingMenu.REROLL_COST : AugmentingMenu.UPGRADE_COST;
+        int expectedCost = fresh.sigilCost();
+        int expectedPoints = fresh.pointsCost();
         int buttonId = (idx << 1) | modeBit;
 
         ItemStack original = before.findRole(StationRecord.Role.TARGET, 0)
@@ -147,10 +146,11 @@ public final class AugmentingStation implements StationAdapter {
             throw new IllegalStateException("augment_sigil_delta_mismatch: " + sigilsSpent + "/" + expectedCost);
         }
 
+        int pointsSpent = creative ? 0 : expectedPoints;
         // Seal paid result strictly in Tx.Outcome; omit from view packets until settlement (§3.5 step 4).
         StationRecord.TxRecord tx = new StationRecord.TxRecord(
                 txId, fresh.quote().op(), StationRecord.TxStatus.PAID, ruleEpoch,
-                true, 0, sigilsSpent, 0, 0, fresh.selectedAffixId(), idx,
+                true, 0, sigilsSpent, 0, pointsSpent, fresh.selectedAffixId(), idx,
                 changedItem, List.of(), List.of(),
                 StationRecord.HookState.RETURNED, "DELIVER_PAID", bypass, 1);
 
@@ -165,7 +165,7 @@ public final class AugmentingStation implements StationAdapter {
         }
         host.writeRecord(next);
 
-        return BindResult.bound(next, fresh.quote().tier(), false, null, new int[]{0, sigilsSpent, 0, 0});
+        return BindResult.bound(next, fresh.quote().tier(), false, null, new int[]{0, sigilsSpent, 0, pointsSpent});
     }
 
     @Override
@@ -200,7 +200,7 @@ public final class AugmentingStation implements StationAdapter {
             host.level().playSound(null, host.pos(), SoundEvents.STONE_HIT, SoundSource.BLOCKS, 0.75F, 0.75F);
         }
 
-        return new SettleResult(true, StationReason.OK, next, new int[]{0, tx.sigils(), 0, 0},
+        return new SettleResult(true, StationReason.OK, next, new int[]{0, tx.sigils(), 0, tx.points()},
                 workResult.band(), workResult.score(), tx.bypass());
     }
 }

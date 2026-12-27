@@ -1,58 +1,62 @@
 {
   "type": "apotheosis:mob_effect",
+  "definition": {
+    "affix_type": "basic_effect",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
+    }
+  },
   "mob_effect": "minecraft:resistance",
-  "target": "HURT_SELF",
+  "target": "hurt_self",
+  "types": [
+    "immersive_apotheosis:amulet"
+  ],
   "values": {
-    "rare": {
+    "apotheosis:uncommon": {
       "duration": {
-        "min": 80,
-        "steps": 2,
-        "step": 20
+        "min": 40.0,
+        "max": 100.0,
+        "step": 20.0
       },
-      "amplifier": 0,
-      "cooldown": 300
+      "amplifier": 0.0,
+      "cooldown": 240
     },
-    "epic": {
+    "apotheosis:rare": {
       "duration": {
-        "min": 80,
-        "steps": 3,
-        "step": 20
+        "min": 80.0,
+        "max": 120.0,
+        "step": 20.0
+      },
+      "amplifier": 0.0,
+      "cooldown": 240
+    },
+    "apotheosis:epic": {
+      "duration": {
+        "min": 80.0,
+        "max": 140.0,
+        "step": 20.0
       },
       "amplifier": {
-        "min": 0,
-        "steps": 5,
+        "min": 0.0,
+        "max": 1.0,
         "step": 0.2
-      },
-      "cooldown": 260
-    },
-    "mythic": {
-      "duration": {
-        "min": 80,
-        "steps": 3,
-        "step": 20
-      },
-      "amplifier": {
-        "min": 0,
-        "steps": 2,
-        "step": 0.5
       },
       "cooldown": 240
     },
-    "ancient": {
+    "apotheosis:mythic": {
       "duration": {
-        "min": 100,
-        "steps": 10,
-        "step": 40
+        "min": 80.0,
+        "max": 160.0,
+        "step": 20.0
       },
       "amplifier": {
-        "min": 0,
-        "steps": 4,
+        "min": 0.0,
+        "max": 1.0,
         "step": 0.5
       },
-      "cooldown": 160
+      "cooldown": 240
     }
-  },
-  "types": [
-    "immersive_apotheosis:amulet"
-  ]
+  }
 }

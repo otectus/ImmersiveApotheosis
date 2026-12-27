@@ -6,8 +6,8 @@ import com.otectus.immersiveapotheosis.minigame.Station;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.fml.InterModComms;
-import net.minecraftforge.fml.event.lifecycle.InterModProcessEvent;
+import net.neoforged.fml.InterModComms;
+import net.neoforged.fml.event.lifecycle.InterModProcessEvent;
 
 import java.util.Collections;
 import java.util.List;

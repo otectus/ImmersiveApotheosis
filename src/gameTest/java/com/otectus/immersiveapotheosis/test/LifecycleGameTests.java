@@ -8,19 +8,22 @@ import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationHost;
 import com.otectus.immersiveapotheosis.world.StationHosts;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
+import dev.shadowsoffire.apotheosis.Apoth;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.common.util.FakePlayer;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.common.util.FakePlayer;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 
@@ -61,25 +64,25 @@ public final class LifecycleGameTests {
         h.setBlock(local, TestSupport.block("apotheosis:gem_cutting_table"));
         BlockPos abs = h.absolutePos(local);
 
-        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Adventure.Items.GEM_DUST.get(), 7), true) == StationReason.OK,
+        h.assertTrue(TestSupport.useRole(h, p, local, StationRecord.Role.DUST, 0, new ItemStack(Apoth.Items.GEM_DUST.value(), 7), true) == StationReason.OK,
                 "Staged 7 gem dust on Gem Cutting Table");
 
         // Verify pick-block saveToItem strips immersive_apotheosis:station tag (D02/§2.3)!
         BlockEntity be = h.getLevel().getBlockEntity(abs);
         h.assertTrue(be != null, "Custom StationBlockEntity exists on Gem Cutting Table");
         ItemStack picked = new ItemStack(TestSupport.block("apotheosis:gem_cutting_table"));
-        be.saveToItem(picked);
-        boolean hasStationKey = picked.hasTag()
-                && picked.getTag().contains("BlockEntityTag")
-                && picked.getTag().getCompound("BlockEntityTag").contains("ForgeData")
-                && picked.getTag().getCompound("BlockEntityTag").getCompound("ForgeData").contains(StationRecord.NBT_KEY);
-        h.assertTrue(!hasStationKey, "Pick-block MUST strip immersive_apotheosis:station from BlockEntityTag");
+        be.saveToItem(picked, h.getLevel().registryAccess());
+        CustomData beData = picked.get(DataComponents.BLOCK_ENTITY_DATA);
+        CompoundTag beTag = beData != null ? beData.copyTag() : new CompoundTag();
+        boolean hasStationKey = beTag.getCompound("NeoForgeData").contains(StationRecord.NBT_KEY)
+                || beTag.getCompound("ForgeData").contains(StationRecord.NBT_KEY);
+        h.assertTrue(!hasStationKey, "Pick-block MUST strip immersive_apotheosis:station from BlockEntityData");
 
         // Break the block -> all 7 staged dust items drop cleanly into the world!
         h.getLevel().setBlockAndUpdate(abs, Blocks.AIR.defaultBlockState());
         List<ItemEntity> drops = h.getLevel().getEntitiesOfClass(ItemEntity.class,
                 new AABB(abs).inflate(2.0),
-                e -> e.getItem().is(Adventure.Items.GEM_DUST.get()));
+                e -> e.getItem().is(Apoth.Items.GEM_DUST.value()));
         int droppedDust = drops.stream().mapToInt(e -> e.getItem().getCount()).sum();
         h.assertTrue(droppedDust == 7, "Breaking station dropped exact 7 staged dust, got " + droppedDust);
         h.succeed();
@@ -92,7 +95,7 @@ public final class LifecycleGameTests {
         h.setBlock(local, TestSupport.block("apotheosis:reforging_table"));
 
         TestSupport.useRole(h, p, local, StationRecord.Role.TARGET, 0, new ItemStack(Items.IRON_SWORD), false);
-        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 5), true);
+        TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0, new ItemStack(TestSupport.material("rare"), 5), true);
 
         StationReason ret = TestSupport.clickEmpty(h, p, local, StationRecord.Role.RETURN, 0, false);
         h.assertTrue(ret == StationReason.OK, "Return rim succeeded, got " + ret);
@@ -118,9 +121,9 @@ public final class LifecycleGameTests {
                 StationRecord.Role.TARGET, 0, false) == StationReason.BUSY, "Lease protects the sword");
         host.writeRecord(host.readRecord().toBuilder().ownerUntil(now).build());
         h.assertTrue(TestSupport.useRole(h, other, local, StationRecord.Role.MATERIAL, 0,
-                new ItemStack(Adventure.Items.RARE_MATERIAL.get()), false) == StationReason.NOT_OWNER,
+                new ItemStack(TestSupport.material("rare")), false) == StationReason.NOT_OWNER,
                 "Expired lease must not grant deposit rights");
-        h.assertTrue(other.getMainHandItem().is(Adventure.Items.RARE_MATERIAL.get()), "Refused stock untouched");
+        h.assertTrue(other.getMainHandItem().is(TestSupport.material("rare")), "Refused stock untouched");
         other.getInventory().selected = 1;
         h.assertTrue(TestSupport.clickEmpty(h, other, local, StationRecord.Role.TARGET, 0, false) == StationReason.OK
                 && other.getInventory().countItem(Items.DIAMOND_SWORD) == 1 && !host.hasPersistedRecord(),
@@ -139,9 +142,9 @@ public final class LifecycleGameTests {
         sword.setDamageValue(29);
         TestSupport.useRole(h, p, local, StationRecord.Role.TARGET, 0, sword.copy(), false);
         TestSupport.useRole(h, p, local, StationRecord.Role.MATERIAL, 0,
-                new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 16), true);
+                new ItemStack(TestSupport.material("rare"), 16), true);
         TestSupport.useRole(h, p, local, StationRecord.Role.REBIRTH, 0,
-                new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16), true);
+                new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16), true);
         TestSupport.clickEmpty(h, p, local, StationRecord.Role.CHOICE, 1, false);
         TestSupport.armAndBind(h, p, local, start -> {
             BlockPos abs = h.absolutePos(local);
@@ -156,9 +159,9 @@ public final class LifecycleGameTests {
                             && drops.stream().anyMatch(s -> StationInventory.exactMatch(s, sword))
                             && p.getInventory().countItem(Items.DIAMOND_SWORD) == 0,
                     "Only the original damaged sword may drop " + drops);
-            h.assertTrue(drops.stream().filter(s -> s.is(Adventure.Items.RARE_MATERIAL.get()))
+            h.assertTrue(drops.stream().filter(s -> s.is(TestSupport.material("rare")))
                             .mapToInt(ItemStack::getCount).sum() == 16 - tx.mat()
-                            && drops.stream().filter(s -> s.is(Adventure.Items.SIGIL_OF_REBIRTH.get()))
+                            && drops.stream().filter(s -> s.is(Apoth.Items.SIGIL_OF_REBIRTH.value()))
                             .mapToInt(ItemStack::getCount).sum() == 16 - tx.sigils(), "Unspent stock only " + drops);
             h.succeed();
         });

@@ -6,18 +6,19 @@ import com.otectus.immersiveapotheosis.session.StationSession;
 import com.otectus.immersiveapotheosis.station.StationController;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.level.ChunkEvent;
-import net.minecraftforge.event.level.ChunkWatchEvent;
-import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.ChunkWatchEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 import java.util.ArrayDeque;
 import java.util.Collections;
@@ -32,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * Per-dimension, per-chunk index of occupied station hosts plus batched ChunkWatch sync queue.
  * Never scans the whole world per tick (§2.5).
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class StationIndex {
     private static final int MAX_SYNCS_PER_TICK_PER_PLAYER = 8;
 
@@ -125,7 +126,7 @@ public final class StationIndex {
     }
 
     @SubscribeEvent
-    public static void onChunkWatch(ChunkWatchEvent.Watch event) {
+    public static void onChunkWatch(ChunkWatchEvent.Sent event) {
         ServerLevel level = event.getLevel();
         ServerPlayer player = event.getPlayer();
         ChunkPos cp = event.getPos();
@@ -147,14 +148,14 @@ public final class StationIndex {
     }
 
     @SubscribeEvent
-    public static void onServerTick(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || WATCH_QUEUE.isEmpty()) return;
+    public static void onServerTick(ServerTickEvent.Post event) {
+        if (WATCH_QUEUE.isEmpty()) return;
         StationController.SyncBridge bridge = StationController.syncBridge();
         if (bridge == null) {
             WATCH_QUEUE.clear();
             return;
         }
-        var server = net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();
+        MinecraftServer server = event.getServer();
         if (server == null) return;
 
         for (var it = WATCH_QUEUE.entrySet().iterator(); it.hasNext(); ) {

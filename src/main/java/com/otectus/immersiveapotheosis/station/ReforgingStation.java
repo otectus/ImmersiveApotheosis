@@ -6,14 +6,16 @@ import com.otectus.immersiveapotheosis.world.StationInventory;
 import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootRarity;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingRecipe;
+import dev.shadowsoffire.apotheosis.affix.reforging.ReforgingTableTile;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.loot.LootRarity;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
 import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 
 import javax.annotation.Nullable;
 import java.util.UUID;
@@ -61,11 +63,16 @@ public final class ReforgingStation implements StationAdapter {
                     yield DepositPlan.rejected(StationReason.INVALID_MATERIAL);
                 }
                 try {
-                    if (!tile.isValidRarityMat(held)) {
-                        yield DepositPlan.rejected(StationReason.CAP);
-                    }
                     if (tile.getRecipeFor(matHolder.get()) == null) {
-                        yield DepositPlan.rejected(StationReason.NO_RECIPE);
+                        // Distinguish table-tier cap (recipe exists for another table) from truly absent recipe.
+                        boolean existsOnAnyTable = false;
+                        for (RecipeHolder<ReforgingRecipe> rh : host.level().getRecipeManager().getAllRecipesFor(Apoth.RecipeTypes.REFORGING)) {
+                            if (rh.value().rarity().equals(matHolder)) {
+                                existsOnAnyTable = true;
+                                break;
+                            }
+                        }
+                        yield DepositPlan.rejected(existsOnAnyTable ? StationReason.CAP : StationReason.NO_RECIPE);
                     }
                 } catch (RuntimeException e) {
                     yield DepositPlan.rejected(StationReason.DISABLED);
@@ -73,7 +80,7 @@ public final class ReforgingStation implements StationAdapter {
                 yield planNativeStackable(host, 0, held, depositAll);
             }
             case REBIRTH -> {
-                if (!held.is(Adventure.Items.SIGIL_OF_REBIRTH.get())) {
+                if (!held.is(Apoth.Items.SIGIL_OF_REBIRTH.value())) {
                     yield DepositPlan.rejected(StationReason.WRONG_ITEM);
                 }
                 yield planNativeStackable(host, 1, held, depositAll);

@@ -10,17 +10,21 @@ import com.otectus.immersiveapotheosis.testsupport.WorldGestureDriver;
 import com.otectus.immersiveapotheosis.network.OwnerViewS2C;
 import com.otectus.immersiveapotheosis.network.ResolvedS2C;
 import com.otectus.immersiveapotheosis.world.StationRecord;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.loot.LootController;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.gem.Gem;
+import dev.shadowsoffire.apotheosis.socket.gem.GemInstance;
+import dev.shadowsoffire.apotheosis.socket.gem.GemRegistry;
+import dev.shadowsoffire.apotheosis.socket.gem.Purity;
+import dev.shadowsoffire.apotheosis.tiers.GenContext;
+import dev.shadowsoffire.apotheosis.tiers.WorldTier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -39,12 +43,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.ModList;
-import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.ModList;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -63,7 +66,7 @@ import java.util.function.Predicate;
  * {@link StationClient}'s live tick pipeline while asserting ZERO station screens/menus ever open,
  * captures in-world screenshots, writes {@code smoketest-result.json}, and quits cleanly.
  */
-@Mod.EventBusSubscriber(modid = SmokeTestAgent.MOD_ID, value = Dist.CLIENT)
+@EventBusSubscriber(modid = SmokeTestAgent.MOD_ID, value = Dist.CLIENT)
 public final class ClientSmokeTest {
     private record Step(String name, int timeout, Predicate<Minecraft> done, Consumer<Minecraft> action) {}
     private record StageOp(StationRecord.Role role, int index, boolean crouch, Function<Minecraft, ItemStack> stackFn) {}
@@ -79,8 +82,8 @@ public final class ClientSmokeTest {
     private static BlockPos basePos;
 
     @SubscribeEvent
-    public static void onClientTick(TickEvent.ClientTickEvent event) {
-        if (event.phase != TickEvent.Phase.END || finished) return;
+    public static void onClientTick(ClientTickEvent.Post event) {
+        if (finished) return;
         String prop = System.getProperty(SmokeTestAgent.OUTPUT_PROPERTY);
         if (prop == null || prop.isBlank()) return;
         if (Boolean.getBoolean("immersive_apotheosis.screenshots")
@@ -89,6 +92,9 @@ public final class ClientSmokeTest {
         Minecraft mc = Minecraft.getInstance();
         if (!initialized) {
             initialized = true;
+            mc.options.pauseOnLostFocus = false;
+            mc.options.enableVsync().set(false);
+            mc.getWindow().updateVsync(false);
             outDir = Path.of(prop);
             buildPlan();
         }
@@ -139,11 +145,18 @@ public final class ClientSmokeTest {
     }
 
     private static void buildPlan() {
-        // RunecraftCore replaces TitleScreen with a standalone Screen. Never advance past an
-        // arbitrary dialog or a loading failure while waiting for the menu.
-        step("title screen", 600, mc -> stepTicks >= 20 && (mc.screen instanceof TitleScreen
-                || mc.screen != null && mc.screen.getClass().getName().equals(
-                        "com.runecraftcore.client.menu.RunecraftTitleScreen")));
+        // RunecraftCore replaces TitleScreen with a standalone Screen. Dismiss vanilla first-run onboarding if shown.
+        step("title screen", 600, mc -> {
+            if (mc.screen instanceof net.minecraft.client.gui.screens.AccessibilityOnboardingScreen) {
+                mc.options.onboardAccessibility = false;
+                mc.options.save();
+                mc.setScreen(new TitleScreen());
+                return false;
+            }
+            return stepTicks >= 20 && (mc.screen instanceof TitleScreen
+                    || mc.screen != null && mc.screen.getClass().getName().equals(
+                            "com.runecraftcore.client.menu.RunecraftTitleScreen"));
+        });
         act("create flat world", 20, ClientSmokeTest::createWorld);
         step("world created & player joined", 1600,
                 mc -> mc.level != null && mc.player != null && mc.getSingleplayerServer() != null
@@ -159,7 +172,7 @@ public final class ClientSmokeTest {
                 level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false, server);
                 ServerPlayer sp = server.getPlayerList().getPlayers().get(0);
                 sp.setGameMode(GameType.SURVIVAL);
-                sp.setExperienceLevels(60);
+                sp.setExperienceLevels(300);
                 basePos = sp.blockPosition();
                 for (int x = -2; x <= 20; x++) {
                     for (int z = -4; z <= 4; z++) {
@@ -179,50 +192,50 @@ public final class ClientSmokeTest {
         // 1. Simple Reforging Table
         enqueueStation("simple_reforging", 0, "apotheosis:simple_reforging_table",
                 new StageOp(StationRecord.Role.TARGET, 0, false, mc -> new ItemStack(Items.DIAMOND_SWORD)),
-                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 16)),
-                new StageOp(StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16)),
+                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("rare"), 16)),
+                new StageOp(StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16)),
                 new StageOp(StationRecord.Role.CHOICE, 1, false, mc -> ItemStack.EMPTY));
 
         // 2. Full Reforging Table
         enqueueStation("reforging", 3, "apotheosis:reforging_table",
                 new StageOp(StationRecord.Role.TARGET, 0, false, mc -> new ItemStack(Items.DIAMOND_SWORD)),
-                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.RARE_MATERIAL.get(), 16)),
-                new StageOp(StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_REBIRTH.get(), 16)),
+                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("rare"), 16)),
+                new StageOp(StationRecord.Role.REBIRTH, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_REBIRTH.value(), 16)),
                 new StageOp(StationRecord.Role.CHOICE, 0, false, mc -> ItemStack.EMPTY));
 
-        // 3. Salvaging Table (short sever path with common gem, max=2 < 4)
+        // 3. Salvaging Table (short sever path with cracked gem, max=2 < 4)
         enqueueStation("salvaging", 6, "apotheosis:salvaging_table",
                 new StageOp(StationRecord.Role.BATCH, 0, false, mc -> {
                     Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                            .filter(g -> g.getMinRarity().ordinal() == 0)
+                            .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                             .findFirst().orElseThrow();
-                    return GemRegistry.createGemStack(gem, RarityRegistry.getMinRarity().get());
+                    return GemRegistry.createGemStack(gem, Purity.CRACKED);
                 }));
 
         // 4. Gem Cutting Table
         enqueueStation("gem_cutting", 9, "apotheosis:gem_cutting_table",
                 new StageOp(StationRecord.Role.GEM, 0, false, mc -> {
                     Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                            .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                            .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                             .findFirst().orElseThrow();
-                    return GemRegistry.createGemStack(gem, RarityRegistry.getMinRarity().get());
+                    return GemRegistry.createGemStack(gem, Purity.CRACKED);
                 }),
                 new StageOp(StationRecord.Role.TWIN, 0, false, mc -> {
                     Gem gem = GemRegistry.INSTANCE.getValues().stream()
-                            .filter(g -> g.getMinRarity().ordinal() == 0 && g.getMaxRarity().ordinal() >= 1)
+                            .filter(g -> g.getMinPurity().ordinal() <= Purity.CRACKED.ordinal())
                             .findFirst().orElseThrow();
-                    return GemRegistry.createGemStack(gem, RarityRegistry.getMinRarity().get());
+                    return GemRegistry.createGemStack(gem, Purity.CRACKED);
                 }),
-                new StageOp(StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Adventure.Items.GEM_DUST.get(), 16)),
-                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(Adventure.Items.COMMON_MATERIAL.get(), 8)));
+                new StageOp(StationRecord.Role.DUST, 0, true, mc -> new ItemStack(Apoth.Items.GEM_DUST.value(), 16)),
+                new StageOp(StationRecord.Role.MATERIAL, 0, true, mc -> new ItemStack(rarityMat("common"), 8)));
 
         // 5. Augmenting Table
         enqueueStation("augmenting", 12, "apotheosis:augmenting_table",
                 new StageOp(StationRecord.Role.TARGET, 0, false, mc -> LootController.createLootItem(
                         new ItemStack(Items.DIAMOND_SWORD),
-                        RarityRegistry.INSTANCE.getValue(ResourceLocation.tryParse("apotheosis:epic")),
-                        RandomSource.create(77))),
-                new StageOp(StationRecord.Role.ENHANCEMENT, 0, true, mc -> new ItemStack(Adventure.Items.SIGIL_OF_ENHANCEMENT.get(), 8)),
+                        RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", "epic")),
+                        GenContext.dummy(RandomSource.create(77)))),
+                new StageOp(StationRecord.Role.ENHANCEMENT, 0, true, mc -> new ItemStack(Apoth.Items.SIGIL_OF_ENHANCEMENT.value(), 8)),
                 new StageOp(StationRecord.Role.AFFIX, 0, false, mc -> ItemStack.EMPTY),
                 new StageOp(StationRecord.Role.MODE, 0, false, mc -> ItemStack.EMPTY));
 
@@ -232,9 +245,11 @@ public final class ClientSmokeTest {
                     ItemStack sword = new ItemStack(Items.DIAMOND_SWORD);
                     SocketHelper.setSockets(sword, 1);
                     RandomSource rand = RandomSource.create(42);
+                    GenContext ctx = GenContext.standalone(rand, WorldTier.PINNACLE, 0F,
+                            mc.getSingleplayerServer().overworld(), basePos);
                     for (int i = 0; i < 200; i++) {
-                        ItemStack cand = GemRegistry.createRandomGemStack(rand, mc.getSingleplayerServer().overworld(), 0F);
-                        if (GemInstance.socketed(sword, cand).isValid()) return cand;
+                        ItemStack cand = GemRegistry.createRandomGemStack(ctx);
+                        if (GemInstance.socketed(sword, cand, 0).isValid()) return cand;
                     }
                     return ItemStack.EMPTY;
                 }),
@@ -261,28 +276,33 @@ public final class ClientSmokeTest {
         });
     }
 
+    private static net.minecraft.world.item.Item rarityMat(String id) {
+        return RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", id)).getMaterial();
+    }
+
     private static void createWorld(Minecraft mc) {
         String name = "SmokeTest" + System.currentTimeMillis();
         LevelSettings settings = new LevelSettings(name, GameType.SURVIVAL, false, Difficulty.PEACEFUL, true,
                 new GameRules(), WorldDataConfiguration.DEFAULT);
         mc.createWorldOpenFlows().createFreshLevel(name, settings, new WorldOptions(20260926L, false, false),
                 access -> access.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(WorldPresets.FLAT)
-                        .value().createWorldDimensions());
+                        .value().createWorldDimensions(), mc.screen);
     }
 
     private static void enqueueStation(String label, int offsetX, String blockId, StageOp... ops) {
         act(label + ": place host", 40, mc -> {
             BlockPos pos = basePos.offset(offsetX, 0, -2);
-            Block blk = ForgeRegistries.BLOCKS.getValue(ResourceLocation.tryParse(blockId));
+            Block blk = BuiltInRegistries.BLOCK.getOptional(ResourceLocation.tryParse(blockId)).orElse(null);
             mc.getSingleplayerServer().execute(() -> {
                 ServerPlayer sp = mc.getSingleplayerServer().getPlayerList().getPlayers().get(0);
                 sp.serverLevel().setBlockAndUpdate(pos, blk != null ? blk.defaultBlockState() : Blocks.SMITHING_TABLE.defaultBlockState());
                 sp.teleportTo(pos.getX() + 0.5, pos.getY(), pos.getZ() + 1.5);
-                sp.setExperienceLevels(60);
+                sp.setExperienceLevels(300);
             });
         });
         step(label + ": settled near host", 60,
-                mc -> mc.player != null && basePos != null
+                mc -> mc.player != null && mc.level != null && basePos != null
+                        && com.otectus.immersiveapotheosis.world.StationHosts.kindOf(mc.level.getBlockState(basePos.offset(offsetX, 0, -2))) != null
                         && mc.player.blockPosition().distManhattan(basePos.offset(offsetX, 0, -2)) <= 3
                         && stepTicks >= 5);
 

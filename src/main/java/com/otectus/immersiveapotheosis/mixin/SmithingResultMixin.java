@@ -10,7 +10,9 @@ import net.minecraft.world.inventory.ItemCombinerMenu;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.SmithingMenu;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.SmithingRecipe;
+import net.minecraft.world.item.crafting.SmithingRecipeInput;
 import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
@@ -28,12 +30,12 @@ import java.util.List;
 /**
  * Closes the alternate vanilla {@link SmithingMenu} path for covered Apotheosis two-input recipes BEFORE
  * {@link SmithingRecipe#assemble} runs (§3.6 step 4).
- * Leaves ordinary vanilla upgrades, armor trims, and third-party template/winning recipes completely untouched.
+ * Leaves ordinary vanilla upgrades, armor trims, Apotheosis Malice/Supremacy, and third-party winning recipes completely untouched.
  */
 @Mixin(SmithingMenu.class)
 public abstract class SmithingResultMixin extends ItemCombinerMenu {
     @Shadow @Final private Level level;
-    @Shadow @Nullable private SmithingRecipe selectedRecipe;
+    @Shadow @Nullable private RecipeHolder<SmithingRecipe> selectedRecipe;
 
     @Unique private long immersiveapotheosis$lastHintTick = Long.MIN_VALUE;
 
@@ -45,13 +47,16 @@ public abstract class SmithingResultMixin extends ItemCombinerMenu {
             method = "createResult",
             at = @At(
                     value = "INVOKE",
-                    target = "Lnet/minecraft/world/item/crafting/SmithingRecipe;assemble(Lnet/minecraft/world/Container;Lnet/minecraft/core/RegistryAccess;)Lnet/minecraft/world/item/ItemStack;"
+                    target = "Lnet/minecraft/world/item/crafting/SmithingRecipe;assemble(Lnet/minecraft/world/item/crafting/RecipeInput;Lnet/minecraft/core/HolderLookup$Provider;)Lnet/minecraft/world/item/ItemStack;"
             ),
             cancellable = true,
             locals = LocalCapture.CAPTURE_FAILHARD
     )
-    private void immersiveapotheosis$suppressCoveredWinner(CallbackInfo ci, List<SmithingRecipe> list, SmithingRecipe recipe) {
-        if (!SmithingRoute.isSuppressedCoveredMenuWinner(recipe)) return;
+    private void immersiveapotheosis$suppressCoveredWinner(CallbackInfo ci,
+                                                           SmithingRecipeInput input,
+                                                           List<RecipeHolder<SmithingRecipe>> list,
+                                                           RecipeHolder<SmithingRecipe> recipeHolder) {
+        if (recipeHolder == null || !SmithingRoute.isSuppressedCoveredMenuWinner(this.level, recipeHolder.value())) return;
 
         this.selectedRecipe = null;
         this.resultSlots.setRecipeUsed(null);
@@ -73,7 +78,7 @@ public abstract class SmithingResultMixin extends ItemCombinerMenu {
 
     @Inject(method = "mayPickup", at = @At("HEAD"), cancellable = true)
     private void immersiveapotheosis$guardStaleCoveredPickup(Player player, boolean present, CallbackInfoReturnable<Boolean> cir) {
-        if (this.selectedRecipe != null && SmithingRoute.isSuppressedCoveredMenuWinner(this.selectedRecipe)) {
+        if (this.selectedRecipe != null && SmithingRoute.isSuppressedCoveredMenuWinner(this.level, this.selectedRecipe.value())) {
             this.selectedRecipe = null;
             this.resultSlots.setRecipeUsed(null);
             this.resultSlots.setItem(0, ItemStack.EMPTY);

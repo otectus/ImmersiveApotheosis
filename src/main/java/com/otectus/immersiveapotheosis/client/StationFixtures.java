@@ -195,8 +195,8 @@ final class StationFixtures {
 
     private void vertex(float x,float y,float z,float u,float v,int nx,int ny,int nz,int color) {
         var p=pose.last();
-        mesh.vertex(p.pose(),x,y,z).color(color>>16&255,color>>8&255,color&255,255).uv(u,v)
-                .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(color==0xffffff?LightTexture.FULL_BRIGHT:light)
-                .normal(p.normal(),nx,ny,nz).endVertex();
+        mesh.addVertex(p.pose(),x,y,z).setColor(color>>16&255,color>>8&255,color&255,255).setUv(u,v)
+                .setOverlay(OverlayTexture.NO_OVERLAY).setLight(color==0xffffff?LightTexture.FULL_BRIGHT:light)
+                .setNormal(p,nx,ny,nz);
     }
 }

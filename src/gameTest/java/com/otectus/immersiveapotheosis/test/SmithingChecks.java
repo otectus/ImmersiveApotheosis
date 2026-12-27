@@ -5,15 +5,15 @@ import com.otectus.immersivesmithing.blockentity.SmithsForgeBlockEntity;
 import com.otectus.immersivesmithing.quality.MakersMark;
 import com.otectus.immersivesmithing.quality.QualityData;
 import com.otectus.immersivesmithing.registry.ModBlocks;
-import dev.shadowsoffire.apotheosis.adventure.AdventureModule;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.util.ApothSmithingRecipe;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraftforge.common.util.FakePlayer;
+import net.neoforged.neoforge.common.util.FakePlayer;
 
 /** Bodies of the Smithing bridge tests; loaded only when Immersive Smithing is present. */
 final class SmithingChecks {
@@ -28,7 +28,7 @@ final class SmithingChecks {
     /** Socketing, adding sockets, withdrawal and unnaming all run through the smithing table and must stay there. */
     static void apotheosisRecipesSurvive(GameTestHelper h) {
         long apotheosis = h.getLevel().getRecipeManager().getAllRecipesFor(RecipeType.SMITHING).stream()
-                .filter(r -> r instanceof AdventureModule.ApothSmithingRecipe).count();
+                .filter(r -> r.value() instanceof ApothSmithingRecipe).count();
         h.assertTrue(apotheosis >= 4, "Apotheosis's socketing, add-socket, withdrawal and unnaming recipes are present, found " + apotheosis);
         h.succeed();
     }

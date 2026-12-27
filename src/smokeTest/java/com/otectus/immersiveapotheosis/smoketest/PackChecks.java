@@ -10,11 +10,12 @@ import com.otectus.immersivejewelry.data.JewelryDefinitions;
 import com.otectus.immersivejewelry.jewelry.JewelryFactory;
 import com.otectus.immersivesmithing.quality.MakersMark;
 import com.otectus.immersivesmithing.quality.QualityData;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootController;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.affix.AffixHelper;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.loot.LootController;
+import dev.shadowsoffire.apotheosis.loot.RarityRegistry;
+import dev.shadowsoffire.apotheosis.socket.SocketHelper;
+import dev.shadowsoffire.apotheosis.tiers.GenContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -24,7 +25,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraftforge.fml.ModList;
+import net.neoforged.fml.ModList;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -75,18 +76,19 @@ final class PackChecks {
 
         if (BridgeBootstrap.active("immersive_tanning")) {
             out.put("leather_salvage_rewritten",
-                    LeatherSalvage.rewritten().contains(ResourceLocation.tryParse("apotheosis:salvaging/leather_horse_armor")));
+                    LeatherSalvage.rewritten().contains(ResourceLocation.fromNamespaceAndPath("apotheosis", "salvaging/other/leather_horse_armor")));
         }
 
         if (BridgeBootstrap.active("immersive_jewelry")) {
             JewelryDefinitions defs = JewelryDefinitions.server();
-            GemData stone = JewelryFactory.sampleCut(defs.gem(ResourceLocation.tryParse("immersive_jewelry:ruby")),
-                    defs.cut(ResourceLocation.tryParse("immersive_jewelry:round")), 0.95F);
-            ItemStack ring = JewelryFactory.jewelry(ResourceLocation.tryParse("immersive_jewelry:ring"),
-                    JewelryFactory.metal(defs, ResourceLocation.tryParse("minecraft:gold")), List.of(stone), null, null, 0.95F, 0.95F, "PackTest");
+            GemData stone = JewelryFactory.sampleCut(defs.gem(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "ruby")),
+                    defs.cut(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "round")), 0.95F);
+            ItemStack ring = JewelryFactory.jewelry(ResourceLocation.fromNamespaceAndPath("immersive_jewelry", "ring"),
+                    JewelryFactory.metal(defs, ResourceLocation.withDefaultNamespace("gold")), List.of(stone), null, null, 0.95F, 0.95F, "PackTest");
             out.put("jewelry_category", JewelryCategories.isJewelry(LootCategory.forItem(ring)));
             ItemStack reforged = LootController.createLootItem(ring.copy(),
-                    RarityRegistry.INSTANCE.getValue(ResourceLocation.tryParse("apotheosis:rare")), RandomSource.create(3));
+                    RarityRegistry.INSTANCE.getValue(ResourceLocation.fromNamespaceAndPath("apotheosis", "rare")),
+                    GenContext.dummy(RandomSource.create(3)));
             out.put("jewelry_affixes_written", !AffixHelper.getAffixes(reforged).isEmpty());
             out.put("jewelry_affixes_apply", WornAffixes.of(reforged).map(w -> !w.modifiers().isEmpty()).orElse(false));
             out.put("jewelry_socket_cap", SocketHelper.getSockets(ring) == 1);
@@ -96,7 +98,7 @@ final class PackChecks {
     @SuppressWarnings("unchecked")
     static List<String> lootModifierOrder() {
         try {
-            java.lang.reflect.Method getter = net.minecraftforge.common.ForgeInternalHandler.class.getDeclaredMethod("getLootModifierManager");
+            java.lang.reflect.Method getter = net.neoforged.neoforge.common.NeoForgeEventHandler.class.getDeclaredMethod("getLootModifierManager");
             getter.setAccessible(true);
             Object manager = getter.invoke(null);
             for (Field field : manager.getClass().getDeclaredFields()) {

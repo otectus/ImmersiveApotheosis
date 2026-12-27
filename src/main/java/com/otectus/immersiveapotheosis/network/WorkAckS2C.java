@@ -1,14 +1,13 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.minigame.WorkDefinition;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 6 S->C: Authoritative execution acknowledgement sent on stage changes and every 5 ticks (§2.5).
@@ -22,7 +21,16 @@ public record WorkAckS2C(
         int progressPermille,
         int damagePermille,
         long serverTick
-) {
+) implements CustomPacketPayload {
+    public static final Type<WorkAckS2C> TYPE = new Type<>(ImmersiveApotheosis.id("work_ack"));
+    public static final StreamCodec<FriendlyByteBuf, WorkAckS2C> STREAM_CODEC =
+            StreamCodec.ofMember(WorkAckS2C::encode, WorkAckS2C::decode);
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
     public void encode(FriendlyByteBuf buf) {
         StationWire.writeHeader(buf, header);
         buf.writeUUID(txId);
@@ -47,10 +55,5 @@ public record WorkAckS2C(
         long serverTick = StationWire.readNonNegativeLong(buf);
         StationWire.ensureFullyRead(buf);
         return new WorkAckS2C(h, txId, next, executed, stage, progress, damage, serverTick);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onWorkAck(this));
-        ctx.get().setPacketHandled(true);
     }
 }

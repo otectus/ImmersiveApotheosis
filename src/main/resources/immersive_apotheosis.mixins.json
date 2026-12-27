@@ -2,8 +2,7 @@
   "required": true,
   "minVersion": "0.8",
   "package": "com.otectus.immersiveapotheosis.mixin",
-  "compatibilityLevel": "JAVA_17",
-  "refmap": "immersive_apotheosis.refmap.json",
+  "compatibilityLevel": "JAVA_21",
   "mixins": [
     "ApothicCuriosMixin",
     "AugmentInventoryAccessor",

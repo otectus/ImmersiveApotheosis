@@ -11,18 +11,18 @@ import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.minecraftforge.common.capabilities.ForgeCapabilities;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
-import net.minecraftforge.items.IItemHandler;
-import net.minecraftforge.items.IItemHandlerModifiable;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.IItemHandlerModifiable;
 
 import java.util.UUID;
 
@@ -35,7 +35,7 @@ public final class AutomationGameTests {
     public static void salvageAutomationBlockedAcrossAllFacesAndCachedHandlers(GameTestHelper h) {
         BlockPos local = new BlockPos(2, 1, 2);
         BlockPos abs = h.absolutePos(local);
-        h.setBlock(local, ForgeRegistries.BLOCKS.getValue(new ResourceLocation("apotheosis:salvaging_table")));
+        h.setBlock(local, BuiltInRegistries.BLOCK.get(ResourceLocation.fromNamespaceAndPath("apotheosis", "salvaging_table")));
         StationHost host = StationHosts.resolveOrCreate(h.getLevel(), abs).orElseThrow();
 
         // Populate a custom staged record so hands-on guard is active even before full adapter registration.
@@ -46,13 +46,13 @@ public final class AutomationGameTests {
                 .putRole(StationRecord.Role.TRAY, 0, new ItemStack(Items.IRON_NUGGET))
                 .build();
         host.writeRecord(rec);
-        host.setNative(0, new ItemStack(TestSupport.item("apotheosis:rare_material"), 2));
+        host.setNative(0, new ItemStack(TestSupport.material("rare"), 2));
 
         ItemStack rareSword = TestSupport.reforge(new ItemStack(Items.IRON_SWORD), TestSupport.rarity("rare"), RandomSource.create(1));
 
         Direction[] sides = {Direction.DOWN, Direction.UP, Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, null};
         for (Direction side : sides) {
-            IItemHandler cap = host.blockEntity().getCapability(ForgeCapabilities.ITEM_HANDLER, side).orElse(null);
+            IItemHandler cap = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, abs, side);
             h.assertTrue(cap != null, "Item capability exists on side " + side);
             h.assertTrue(!(cap instanceof IItemHandlerModifiable), "Wrapped handler must not expose IItemHandlerModifiable");
             // Virtual auto-salvage slot 0 must reject insertion
@@ -63,8 +63,8 @@ public final class AutomationGameTests {
         }
 
         // Now expire owner protection and enable output extraction -> cached handler allows extracting slot 1 only, still blocks slot 0!
-        IItemHandler cached = host.blockEntity().getCapability(ForgeCapabilities.ITEM_HANDLER, Direction.DOWN)
-                .orElseThrow(IllegalStateException::new);
+        IItemHandler cached = h.getLevel().getCapability(Capabilities.ItemHandler.BLOCK, abs, Direction.DOWN);
+        h.assertTrue(cached != null, "Cached item handler exists on DOWN");
         try {
             ServerConfig.setTestOverride(ServerConfig.ALLOW_OUTPUT_EXTRACTION, true);
             StationRecord unlocked = host.readRecord().toBuilder()

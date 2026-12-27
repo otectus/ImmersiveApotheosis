@@ -1,12 +1,12 @@
 package com.otectus.immersiveapotheosis.network;
 
+import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraftforge.network.NetworkEvent;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.UUID;
-import java.util.function.Supplier;
 
 /**
  * ID 3 C->S: Sequenced owner intent packet (§2.5).
@@ -19,7 +19,11 @@ public record StationIntentC2S(
         int action,
         int index,
         UUID quoteId
-) {
+) implements CustomPacketPayload {
+    public static final Type<StationIntentC2S> TYPE = new Type<>(ImmersiveApotheosis.id("station_intent"));
+    public static final StreamCodec<FriendlyByteBuf, StationIntentC2S> STREAM_CODEC =
+            StreamCodec.ofMember(StationIntentC2S::encode, StationIntentC2S::decode);
+
     public static final int ACTION_PREV = 0;
     public static final int ACTION_NEXT = 1;
     public static final int ACTION_SELECT_MARK = 2;
@@ -40,6 +44,11 @@ public record StationIntentC2S(
         if (index < 0 || index > StationWire.MAX_ORDINARY_VARINT) throw new IllegalArgumentException("Invalid index");
     }
 
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+
     public void encode(FriendlyByteBuf buf) {
         StationWire.writeHeader(buf, header);
         StationWire.writeBoundedVarInt(buf, seq, StationWire.MAX_ORDINARY_VARINT);
@@ -58,13 +67,5 @@ public record StationIntentC2S(
         UUID quoteId = buf.readUUID();
         StationWire.ensureFullyRead(buf);
         return new StationIntentC2S(h, seq, action, index, quoteId);
-    }
-
-    public void handle(Supplier<NetworkEvent.Context> ctx) {
-        ServerPlayer player = ctx.get().getSender();
-        if (player != null) {
-            StationWorkHandler.onIntent(player, this);
-        }
-        ctx.get().setPacketHandled(true);
     }
 }

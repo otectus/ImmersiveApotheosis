@@ -16,8 +16,8 @@ import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.gametest.GameTestHolder;
-import net.minecraftforge.gametest.PrefixGameTestTemplate;
+import net.neoforged.neoforge.gametest.GameTestHolder;
+import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
 import java.util.List;
 import java.util.UUID;
@@ -28,7 +28,7 @@ import java.util.UUID;
 public final class StationWireGameTests {
 
     private static StationWire.HostRef sampleHost() {
-        return new StationWire.HostRef(new ResourceLocation("minecraft", "overworld"), new BlockPos(12, 65, -8), UUID.randomUUID());
+        return new StationWire.HostRef(ResourceLocation.withDefaultNamespace("overworld"), new BlockPos(12, 65, -8), UUID.randomUUID());
     }
 
     private static StationWire.Header sampleHeader() {
@@ -49,15 +49,15 @@ public final class StationWireGameTests {
         StationViewS2C view = new StationViewS2C(hdr.host(), 4L, 2L, StationKind.REFORGING, (byte) 3,
                 StationRecord.Phase.STAGED, true,
                 List.of(new StationWire.VisibleRole(StationRecord.Role.TARGET, 0,
-                        new ResourceLocation("minecraft", "diamond_sword"), 1, 1, 150, true, null,
-                        new ResourceLocation("apotheosis", "rare"))),
+                        ResourceLocation.withDefaultNamespace("diamond_sword"), 1, 1, 150, true, null,
+                        ResourceLocation.fromNamespaceAndPath("apotheosis", "rare"))),
                 2, 500, 4, 99L, 2048, 1024, 1);
         roundTrip(h, view, StationViewS2C::encode, StationViewS2C::decode);
 
         // 2 OwnerViewS2C
-        Quote.Entry entry = new Quote.Entry(0, new ResourceLocation("apotheosis", "rare"),
-                new ResourceLocation("apotheosis", "rare"), 4, 4, 0, 30, 208, true, 2, 3, 1, 4,
-                List.of(new Quote.Detail(new ResourceLocation("apotheosis", "sword/attribute/intricate"), 750, 0)));
+        Quote.Entry entry = new Quote.Entry(0, ResourceLocation.fromNamespaceAndPath("apotheosis", "rare"),
+                ResourceLocation.fromNamespaceAndPath("apotheosis", "rare"), 4, 4, 0, 30, 208, true, 2, 3, 1, 4,
+                List.of(new Quote.Detail(ResourceLocation.fromNamespaceAndPath("apotheosis", "melee/attribute/intricate"), 750, 0)));
         OwnerViewS2C owner = new OwnerViewS2C(hdr, 7, StationRecord.Phase.READY, StationRecord.Op.REFORGE,
                 UUID.randomUUID(), 0, 3, 1, StationRecord.Mode.NONE, StationReason.OK, 500L, 255, 0, List.of(entry));
         roundTrip(h, owner, OwnerViewS2C::encode, OwnerViewS2C::decode);

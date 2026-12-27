@@ -2,12 +2,12 @@ package com.otectus.immersiveapotheosis.bridge;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.config.ServerConfig;
-import dev.shadowsoffire.apotheosis.adventure.event.GetItemSocketsEvent;
-import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
+import dev.shadowsoffire.apotheosis.event.GetItemSocketsEvent;
+import dev.shadowsoffire.apotheosis.loot.LootCategory;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.eventbus.api.EventPriority;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod;
+import net.neoforged.bus.api.EventPriority;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
 
 /**
  * Master craftsmanship leaves room for gems. Player-made Fine and Masterwork work always has at least the configured
@@ -17,7 +17,7 @@ import net.minecraftforge.fml.common.Mod;
  * additive bonus would compound on every reforge; a floor is idempotent. Nothing is written to the item: the floor
  * lives only in this event, so changing the config changes every item at once.
  */
-@Mod.EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
+@EventBusSubscriber(modid = ImmersiveApotheosis.MOD_ID)
 public final class SocketFloors {
 
     @SubscribeEvent(priority = EventPriority.LOW)
@@ -25,7 +25,7 @@ public final class SocketFloors {
         if (!ImmersiveApotheosis.adventureEnabled()) return;
         if (!ServerConfig.get(ServerConfig.SOCKET_FLOORS)) return;
         ItemStack stack = event.getStack();
-        if (!stack.hasTag()) return; // every maker's grade lives in NBT
+        if (stack.isEmpty() || stack.isComponentsPatchEmpty()) return; // every maker's grade lives in DataComponents
         int floor = floor(CraftGrades.of(stack));
         if (floor <= event.getSockets()) return;
         if (LootCategory.forItem(stack).isNone()) return;

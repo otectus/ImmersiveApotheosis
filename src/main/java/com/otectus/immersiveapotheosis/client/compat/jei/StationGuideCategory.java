@@ -3,7 +3,7 @@ package com.otectus.immersiveapotheosis.client.compat.jei;
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
 import com.otectus.immersiveapotheosis.client.StationHints;
 import com.otectus.immersiveapotheosis.client.StationInput;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
+import dev.shadowsoffire.apotheosis.Apoth;
 import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
 import mezz.jei.api.gui.drawable.IDrawable;
 import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
@@ -32,12 +32,10 @@ public final class StationGuideCategory implements IRecipeCategory<StationGuideP
     private static final int WIDTH = 166;
     private static final int HEIGHT = 156;
 
-    private final IDrawable background;
     private final IDrawable icon;
 
     public StationGuideCategory(IGuiHelper guiHelper) {
-        this.background = guiHelper.createBlankDrawable(WIDTH, HEIGHT);
-        this.icon = guiHelper.createDrawableItemStack(new ItemStack(Adventure.Blocks.REFORGING_TABLE.get()));
+        this.icon = guiHelper.createDrawableItemStack(new ItemStack(Apoth.Blocks.REFORGING_TABLE.value()));
     }
 
     @Override
@@ -48,11 +46,6 @@ public final class StationGuideCategory implements IRecipeCategory<StationGuideP
     @Override
     public Component getTitle() {
         return Component.translatable("station.immersive_apotheosis.guide.title");
-    }
-
-    @Override
-    public IDrawable getBackground() {
-        return background;
     }
 
     @Override

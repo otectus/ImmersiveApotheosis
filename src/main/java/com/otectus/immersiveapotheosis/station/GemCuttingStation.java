@@ -9,33 +9,34 @@ import com.otectus.immersiveapotheosis.world.StationKind;
 import com.otectus.immersiveapotheosis.world.StationRecord;
 import com.otectus.immersiveapotheosis.world.StationRecovery;
 import com.otectus.immersiveapotheosis.world.StationTransaction;
-import dev.shadowsoffire.apotheosis.advancements.AdvancementTriggers;
-import dev.shadowsoffire.apotheosis.adventure.Adventure;
-import dev.shadowsoffire.apotheosis.adventure.affix.AffixHelper;
-import dev.shadowsoffire.apotheosis.adventure.loot.RarityRegistry;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.GemInstance;
-import dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingMenu;
+import dev.shadowsoffire.apotheosis.Apoth;
+import dev.shadowsoffire.apotheosis.socket.gem.UnsocketedGem;
+import dev.shadowsoffire.apotheosis.socket.gem.cutting.GemCuttingMenu;
+import dev.shadowsoffire.apotheosis.socket.gem.cutting.GemCuttingRecipe;
+import dev.shadowsoffire.apotheosis.socket.gem.cutting.PurityUpgradeRecipe;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
-import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraft.world.item.crafting.RecipeHolder;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 import javax.annotation.Nullable;
 import java.util.List;
 import java.util.UUID;
 
 /**
- * Hands-on four-input Gem Cutting Table adapter (§3.4).
- * Executes {@code recipe.getResult} then {@code recipe.decrementInputs} on one isolated set of copies
- * ONLY on completed Stable/Perfect settlement, fires {@code AdvancementTriggers.GEM_CUT} once,
- * refunds a share of actual debited dust on Perfect, and preserves both gems on failure.
+ * Hands-on four-input Gem Cutting Table adapter (§3.4), adapted to Apotheosis 8.x's data-driven
+ * {@link GemCuttingRecipe} registry. Executes {@code recipe.assemble} then {@code recipe.decrementInputs}
+ * on one isolated set of copies ONLY on completed Stable/Perfect settlement, fires {@link Apoth.Triggers#GEM_CUTTING}
+ * once, refunds a share of actual debited dust on Perfect, and preserves both gems on failure.
  */
 public final class GemCuttingStation implements StationAdapter {
     public static final GemCuttingStation INSTANCE = new GemCuttingStation();
 
-    private record BoundCutContext(int recipeIndex, GemCuttingMenu.GemCuttingRecipe recipe,
+    private record BoundCutContext(int recipeIndex, ResourceLocation recipeId, GemCuttingRecipe recipe,
                                    String fingerprint, boolean stock) {}
 
     private GemCuttingStation() {}
@@ -52,52 +53,80 @@ public final class GemCuttingStation implements StationAdapter {
         if (held.isEmpty()) return DepositPlan.rejected(StationReason.EMPTY_HAND);
 
         ItemStack existing = record.findRole(role, 0).map(StationRecord.RoleEntry::copyStack).orElse(ItemStack.EMPTY);
+        ItemStack main = roleStack(record, StationRecord.Role.GEM);
+        ItemStack twin = roleStack(record, StationRecord.Role.TWIN);
+        ItemStack dust = roleStack(record, StationRecord.Role.DUST);
+        ItemStack mat = roleStack(record, StationRecord.Role.MATERIAL);
+        GemCuttingRecipe.CuttingRecipeInput probeInput = CuttingPlan.detachedInput(main, twin, dust, mat);
+        List<RecipeHolder<GemCuttingRecipe>> recipes = GemCuttingMenu.getRecipes(host.level());
+
         return switch (role) {
             case GEM -> {
                 if (!existing.isEmpty()) yield DepositPlan.rejected(StationReason.ROLE_FULL);
-                GemInstance gi = GemInstance.unsocketed(held);
-                if (!gi.isValidUnsocketed()) yield DepositPlan.rejected(StationReason.BAD_GEM);
-                if (!GemCuttingMenu.isValidMainGem(held)) yield DepositPlan.rejected(StationReason.MAX_GEM);
+                boolean anyValid = false;
+                for (RecipeHolder<GemCuttingRecipe> rh : recipes) {
+                    if (rh.value().isValidBaseItem(probeInput, held)) {
+                        anyValid = true;
+                        break;
+                    }
+                }
+                if (!anyValid) {
+                    UnsocketedGem gi = UnsocketedGem.of(held);
+                    if (!gi.isValid()) yield DepositPlan.rejected(StationReason.BAD_GEM);
+                    if (gi.isPerfect()) yield DepositPlan.rejected(StationReason.MAX_GEM);
+                    yield DepositPlan.rejected(StationReason.NO_RECIPE);
+                }
                 yield DepositPlan.toRole(StationRecord.Role.GEM, 0, 1);
             }
             case TWIN -> {
                 if (!existing.isEmpty()) yield DepositPlan.rejected(StationReason.ROLE_FULL);
-                GemInstance gi = GemInstance.unsocketed(held);
-                if (!gi.isValidUnsocketed()) yield DepositPlan.rejected(StationReason.BAD_TWIN);
-                ItemStack main = record.findRole(StationRecord.Role.GEM, 0).map(StationRecord.RoleEntry::stack).orElse(ItemStack.EMPTY);
-                if (!main.isEmpty()) {
-                    GemInstance mainGi = GemInstance.unsocketed(main);
-                    if (!gi.gem().equals(mainGi.gem()) || !gi.rarity().equals(mainGi.rarity())) {
-                        yield DepositPlan.rejected(StationReason.BAD_TWIN);
+                boolean anyValid = false;
+                for (RecipeHolder<GemCuttingRecipe> rh : recipes) {
+                    if (rh.value().isValidTopItem(probeInput, held)) {
+                        anyValid = true;
+                        break;
                     }
+                }
+                if (!anyValid) {
+                    yield DepositPlan.rejected(StationReason.BAD_TWIN);
                 }
                 yield DepositPlan.toRole(StationRecord.Role.TWIN, 0, 1);
             }
             case DUST -> {
-                if (!held.is(Adventure.Items.GEM_DUST.get())) yield DepositPlan.rejected(StationReason.WRONG_ITEM);
+                boolean anyValid = false;
+                for (RecipeHolder<GemCuttingRecipe> rh : recipes) {
+                    if (rh.value().isValidLeftItem(probeInput, held)) {
+                        anyValid = true;
+                        break;
+                    }
+                }
+                if (!anyValid) yield DepositPlan.rejected(StationReason.WRONG_ITEM);
                 yield planStackable(StationRecord.Role.DUST, existing, held, depositAll);
             }
             case MATERIAL -> {
-                var matRarity = RarityRegistry.getMaterialRarity(held.getItem());
-                if (matRarity == null || !matRarity.isBound()) yield DepositPlan.rejected(StationReason.INVALID_MATERIAL);
-                ItemStack main = record.findRole(StationRecord.Role.GEM, 0).map(StationRecord.RoleEntry::stack).orElse(ItemStack.EMPTY);
+                boolean anyValid = false;
                 if (!main.isEmpty()) {
-                    GemInstance mainGi = GemInstance.unsocketed(main);
-                    if (mainGi.isValidUnsocketed() && mainGi.rarity().isBound()
-                            && CuttingPlan.stockMaterialCost(held, mainGi.rarity().get()) < 0) {
-                        // Allow custom non-stock recipes only if one actually accepts this material.
-                        boolean customMatch = false;
-                        ItemStack dust = roleStack(record, StationRecord.Role.DUST);
-                        ItemStack twin = roleStack(record, StationRecord.Role.TWIN);
-                        for (GemCuttingMenu.GemCuttingRecipe r : GemCuttingMenu.RECIPES) {
-                            if (!(r instanceof GemCuttingMenu.RarityUpgrade) && r.matches(main, dust, twin, held)) {
-                                customMatch = true;
-                                break;
-                            }
+                    UnsocketedGem mainGi = UnsocketedGem.of(main);
+                    if (mainGi.isValid() && !mainGi.isPerfect()) {
+                        if (CuttingPlan.stockMaterialCost(host.level(), held, mainGi.purity()) > 0) {
+                            anyValid = true;
                         }
-                        if (!customMatch) yield DepositPlan.rejected(StationReason.INVALID_MATERIAL);
                     }
                 }
+                if (!anyValid) {
+                    for (RecipeHolder<GemCuttingRecipe> rh : recipes) {
+                        GemCuttingRecipe r = rh.value();
+                        if (!main.isEmpty() && r instanceof PurityUpgradeRecipe pur) {
+                            UnsocketedGem mainGi = UnsocketedGem.of(main);
+                            if (mainGi.isValid() && pur.purity() != mainGi.purity()) continue;
+                        }
+                        if (r.isValidRightItem(probeInput, held)) {
+                            anyValid = true;
+                            break;
+                        }
+                    }
+                }
+                if (!anyValid) yield DepositPlan.rejected(StationReason.INVALID_MATERIAL);
                 yield planStackable(StationRecord.Role.MATERIAL, existing, held, depositAll);
             }
             default -> DepositPlan.rejected(StationReason.WRONG_ITEM);
@@ -125,15 +154,14 @@ public final class GemCuttingStation implements StationAdapter {
         ItemStack twin = roleStack(record, StationRecord.Role.TWIN);
         ItemStack mat = roleStack(record, StationRecord.Role.MATERIAL);
 
-        CuttingPlan.Result plan = CuttingPlan.build(main, dust, twin, mat);
+        CuttingPlan.Result plan = CuttingPlan.build(host.level(), main, dust, twin, mat);
         if (!plan.valid()) {
             return Quote.unavailable(StationKind.GEM_CUTTING, StationRecord.Op.CUT, plan.reason(), ruleEpoch);
         }
 
-        ResourceLocation key = ForgeRegistries.ITEMS.getKey(main.getItem());
-        if (key == null) key = new ResourceLocation("apotheosis", "gem");
+        ResourceLocation key = BuiltInRegistries.ITEM.getKey(main.getItem());
         Quote.Entry entry = new Quote.Entry(
-                0, key, plan.nextRarityId(),
+                0, key, plan.nextPurityId(),
                 plan.materialCost(), 0, plan.dustCost(), 0, 0,
                 true, 0, 0, 0, 0, List.of());
 
@@ -154,15 +182,17 @@ public final class GemCuttingStation implements StationAdapter {
         ItemStack twin = roleStack(before, StationRecord.Role.TWIN);
         ItemStack mat = roleStack(before, StationRecord.Role.MATERIAL);
 
-        CuttingPlan.Result plan = CuttingPlan.build(main, dust, twin, mat);
-        if (!plan.valid()) return BindResult.fail(plan.reason());
+        CuttingPlan.Result plan = CuttingPlan.build(host.level(), main, dust, twin, mat);
+        if (!plan.valid() || plan.recipe() == null || plan.recipeId() == null) {
+            return BindResult.fail(plan.reason());
+        }
         if (!plan.fingerprint().equals(expectedQuote.fingerprint())) {
             return BindResult.fail(StationReason.CHANGED);
         }
 
         StationRecord.TxRecord tx = new StationRecord.TxRecord(
                 txId, StationRecord.Op.CUT, StationRecord.TxStatus.RESERVED, ruleEpoch,
-                false, plan.materialCost(), 0, plan.dustCost(), 0, null, plan.recipeIndex(),
+                false, plan.materialCost(), 0, plan.dustCost(), 0, plan.recipeId(), plan.recipeIndex(),
                 ItemStack.EMPTY, plan.failureEntries(), List.of(),
                 StationRecord.HookState.NONE, ServerConfig.get(ServerConfig.CUTTING_FAILURE_COST).name(), bypass, 1);
 
@@ -174,7 +204,7 @@ public final class GemCuttingStation implements StationAdapter {
         if (!StationTransaction.preflightRecord(next)) return BindResult.fail(StationReason.OVERSIZED);
         host.writeRecord(next);
 
-        BoundCutContext ctx = new BoundCutContext(plan.recipeIndex(), plan.recipe(), plan.fingerprint(), plan.stockUpgrade());
+        BoundCutContext ctx = new BoundCutContext(plan.recipeIndex(), plan.recipeId(), plan.recipe(), plan.fingerprint(), plan.stockUpgrade());
         return BindResult.bound(next, plan.tier(), false, ctx, new int[4]);
     }
 
@@ -211,36 +241,61 @@ public final class GemCuttingStation implements StationAdapter {
         ItemStack dustTemplate = dustCopy.copy();
         if (!dustTemplate.isEmpty()) dustTemplate.setCount(1);
 
-        int idx = tx.choice();
-        List<GemCuttingMenu.GemCuttingRecipe> recipes = GemCuttingMenu.RECIPES;
-        if (idx < 0 || idx >= recipes.size()) {
+        RecipeHolder<GemCuttingRecipe> matchedHolder = null;
+        List<RecipeHolder<GemCuttingRecipe>> recipes = GemCuttingMenu.getRecipes(host.level());
+        if (tx.recipe() != null) {
+            for (RecipeHolder<GemCuttingRecipe> rh : recipes) {
+                if (rh.id().equals(tx.recipe())) {
+                    matchedHolder = rh;
+                    break;
+                }
+            }
+        } else if (tx.choice() >= 0 && tx.choice() < recipes.size()) {
+            matchedHolder = recipes.get(tx.choice());
+        }
+
+        if (matchedHolder == null) {
             StationRecord settled = StationRecovery.settleFrozenInterrupt(host, before);
             host.writeRecord(settled);
             return new SettleResult(true, StationReason.RELOADED, settled, computeFailureSpent(before, settled), OutcomeBand.FAILED, 0.0, tx.bypass());
         }
-        GemCuttingMenu.GemCuttingRecipe recipe = recipes.get(idx);
-        if (transientContext instanceof BoundCutContext bc && bc.recipe() != recipe) {
+        GemCuttingRecipe recipe = matchedHolder.value();
+        if (transientContext instanceof BoundCutContext bc && !bc.recipeId().equals(matchedHolder.id())) {
             StationRecord settled = StationRecovery.settleFrozenInterrupt(host, before);
             host.writeRecord(settled);
             return new SettleResult(true, StationReason.RELOADED, settled, computeFailureSpent(before, settled), OutcomeBand.FAILED, 0.0, tx.bypass());
         }
-        if (!recipe.matches(mainCopy, dustCopy, twinCopy, matCopy)) {
+
+        // Detached 4-slot ItemStackHandler in Apotheosis's exact slot order: 0=base, 1=top(twin), 2=left(dust), 3=right(material).
+        ItemStackHandler inv = new ItemStackHandler(4);
+        inv.setStackInSlot(0, mainCopy);
+        inv.setStackInSlot(1, twinCopy);
+        inv.setStackInSlot(2, dustCopy);
+        inv.setStackInSlot(3, matCopy);
+        GemCuttingRecipe.CuttingRecipeInput input = new GemCuttingRecipe.CuttingRecipeInput(inv);
+
+        if (!recipe.matches(input, host.level())) {
             StationRecord settled = StationRecovery.settleFrozenInterrupt(host, before);
             host.writeRecord(settled);
             return new SettleResult(true, StationReason.CHANGED, settled, computeFailureSpent(before, settled), OutcomeBand.FAILED, 0.0, tx.bypass());
         }
 
-        // Exact §3.4 order: getResult FIRST, then decrementInputs on the same detached copies!
-        ItemStack result = recipe.getResult(mainCopy, dustCopy, twinCopy, matCopy);
+        // Exact §3.4 order: assemble FIRST, then decrementInputs on the same detached input wrapper!
+        ItemStack result = recipe.assemble(input, host.level().registryAccess());
         if (result == null || result.isEmpty() || result.getCount() != 1) {
             StationRecord settled = StationRecovery.settleFrozenInterrupt(host, before);
             host.writeRecord(settled);
             return new SettleResult(true, StationReason.EMPTY_OUTPUT, settled, computeFailureSpent(before, settled), OutcomeBand.FAILED, 0.0, tx.bypass());
         }
-        recipe.decrementInputs(mainCopy, dustCopy, twinCopy, matCopy);
+        recipe.decrementInputs(input, host.level());
 
-        int dustDebited = dustBefore - dustCopy.getCount();
-        int matDebited = matBefore - matCopy.getCount();
+        // Read back remaining stacks from detached inventory. Base slot 0 is consumed (replaced by result in TRAY:0).
+        ItemStack twinAfter = inv.getStackInSlot(1);
+        ItemStack dustAfter = inv.getStackInSlot(2);
+        ItemStack matAfter = inv.getStackInSlot(3);
+
+        int dustDebited = dustBefore - dustAfter.getCount();
+        int matDebited = matBefore - matAfter.getCount();
         if (dustDebited < 0 || matDebited < 0) {
             return SettleResult.fail(StationReason.INVALID_DATA);
         }
@@ -250,14 +305,14 @@ public final class GemCuttingStation implements StationAdapter {
         if (workResult.band() == OutcomeBand.PERFECT && !tx.bypass() && dustDebited > 0 && !dustTemplate.isEmpty()) {
             refund = Math.min(dustDebited, (int) Math.floor(dustDebited * ServerConfig.get(ServerConfig.CUTTING_PERFECT_DUST_REFUND)));
             if (refund > 0) {
-                if (dustCopy.isEmpty()) {
-                    dustCopy = dustTemplate.copy();
-                    dustCopy.setCount(refund);
+                if (dustAfter.isEmpty()) {
+                    dustAfter = dustTemplate.copy();
+                    dustAfter.setCount(refund);
                 } else {
-                    int max = Math.max(1, dustCopy.getMaxStackSize());
-                    int addToRole = Math.min(refund, max - dustCopy.getCount());
-                    dustCopy.grow(addToRole);
-                    refund = addToRole; // surplus impossible since dustBefore <= maxStackSize and refund <= dustDebited
+                    int max = Math.max(1, dustAfter.getMaxStackSize());
+                    int addToRole = Math.min(refund, max - dustAfter.getCount());
+                    dustAfter.grow(addToRole);
+                    refund = addToRole;
                 }
             }
         }
@@ -270,10 +325,10 @@ public final class GemCuttingStation implements StationAdapter {
                 .lastTx(tx.id(), "completed")
                 .phase(StationRecord.Phase.OUTPUT);
 
-        updateOrRemoveRole(b, StationRecord.Role.GEM, mainCopy);
-        updateOrRemoveRole(b, StationRecord.Role.DUST, dustCopy);
-        updateOrRemoveRole(b, StationRecord.Role.TWIN, twinCopy);
-        updateOrRemoveRole(b, StationRecord.Role.MATERIAL, matCopy);
+        b.removeRole(StationRecord.Role.GEM, 0);
+        updateOrRemoveRole(b, StationRecord.Role.DUST, dustAfter);
+        updateOrRemoveRole(b, StationRecord.Role.TWIN, twinAfter);
+        updateOrRemoveRole(b, StationRecord.Role.MATERIAL, matAfter);
         // Place the single upgraded gem strictly in the output tray!
         b.putRole(StationRecord.Role.TRAY, 0, result.copy());
 
@@ -281,10 +336,7 @@ public final class GemCuttingStation implements StationAdapter {
         host.writeRecord(next);
 
         if (player != null) {
-            var rarityHolder = AffixHelper.getRarity(result);
-            if (rarityHolder != null && rarityHolder.isBound()) {
-                AdvancementTriggers.GEM_CUT.trigger(player, result.copy(), rarityHolder.getId());
-            }
+            Apoth.Triggers.GEM_CUTTING.trigger(player, result.copy());
         }
         host.level().playSound(null, host.pos(), SoundEvents.AMETHYST_BLOCK_BREAK, SoundSource.BLOCKS, 1.0F,
                 1.5F + 0.35F * (1.0F - 2.0F * host.level().random.nextFloat()));
@@ -310,7 +362,7 @@ public final class GemCuttingStation implements StationAdapter {
         return new int[]{matSpent, 0, dustSpent, 0};
     }
 
-    /** Temporary legacy bridge stub until Phase 4C deletes GemCuttingMenuMixin. */
+    /** Compatibility stub retained for callers expecting onButton. */
     public static boolean onButton(GemCuttingMenu menu, net.minecraft.world.entity.player.Player player, int id) {
         return false;
     }

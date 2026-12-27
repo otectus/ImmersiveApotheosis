@@ -1,34 +1,32 @@
 {
   "type": "apotheosis:mob_effect",
-  "mob_effect": "minecraft:instant_health",
-  "target": "HURT_SELF",
-  "values": {
-    "epic": {
-      "duration": 1,
-      "amplifier": 0,
-      "cooldown": 300
-    },
-    "mythic": {
-      "duration": 1,
-      "_comment": "This weird amplifier setup gives a 20% chance of Instant Health II being granted",
-      "amplifier": {
-        "min": 0,
-        "steps": 4,
-        "step": 0.3
-      },
-      "cooldown": 240
-    },
-    "ancient": {
-      "duration": 1,
-      "amplifier": {
-        "min": 1,
-        "steps": 1,
-        "step": 1
-      },
-      "cooldown": 200
+  "definition": {
+    "affix_type": "basic_effect",
+    "exclusive_set": [],
+    "weights": {
+      "quality": 0.1,
+      "weight": 25
     }
   },
+  "mob_effect": "minecraft:instant_health",
+  "target": "hurt_self",
   "types": [
     "immersive_apotheosis:amulet"
-  ]
+  ],
+  "values": {
+    "apotheosis:epic": {
+      "duration": 1.0,
+      "amplifier": 0.0,
+      "cooldown": 300
+    },
+    "apotheosis:mythic": {
+      "duration": 1.0,
+      "amplifier": {
+        "min": 0.0,
+        "max": 1.0,
+        "step": 0.25
+      },
+      "cooldown": 240
+    }
+  }
 }
