@@ -78,7 +78,7 @@ public final class StationRouter {
         if (kind == null) return;
 
         // Check whether hands-on routing applies (also handle occupied recovery when toggled off).
-        boolean handsOn = StationRules.handsOnActive(kind);
+        boolean handsOn = StationRules.handsOnActive(level, kind);
         if (!handsOn) {
             if (!level.isClientSide && level instanceof ServerLevel sl) {
                 Optional<StationHost> existing = StationHosts.resolveExisting(sl, pos);
@@ -169,11 +169,12 @@ public final class StationRouter {
 
     /** Read-only mirror for client integrations that run outside the Forge event. Never sends a packet. */
     public static boolean claimsClientSmithing(Player player, InteractionHand hand, BlockHitResult hit) {
+        if (player == null || hit == null || player.isSpectator()) return false;
         Level level = player.level();
         BlockPos pos = hit.getBlockPos();
         if (!level.isClientSide || StationHosts.kindOf(level.getBlockState(pos)) != StationKind.SOCKETING) return false;
         if (hand != InteractionHand.MAIN_HAND) return isOccupiedQuick(level, pos);
-        if (!StationRules.handsOnActive(StationKind.SOCKETING) && !isOccupiedQuick(level, pos)) return false;
+        if (!StationRules.handsOnActive(level, StationKind.SOCKETING) && !isOccupiedQuick(level, pos)) return false;
         return shouldInterceptSmithing(level, pos, hit, player.getMainHandItem(), player.isShiftKeyDown(), player.getEyePosition());
     }
 

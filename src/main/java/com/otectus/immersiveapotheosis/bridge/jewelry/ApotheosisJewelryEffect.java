@@ -38,6 +38,7 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
             JewelryHook.DAMAGE_TAKEN, JewelryHook.BLOCK_BREAK, JewelryHook.PROJECTILE_FIRED);
 
     private static final AtomicBoolean LOGGED_CURIOS_FALLBACK = new AtomicBoolean(false);
+    private static final ThreadLocal<Boolean> IN_OUTGOING_HOOK = ThreadLocal.withInitial(() -> Boolean.FALSE);
 
     private record AppliedMod(Attribute attribute, UUID id) {}
 
@@ -114,9 +115,14 @@ final class ApotheosisJewelryEffect extends JewelryEffect {
 
     @Override
     public void onOutgoingDamage(JewelryContext ctx, LivingHurtEvent event) {
-        if (!runsHooks) return;
-        for (AffixInstance a : worn.active()) a.doPostAttack(ctx.player(), event.getEntity());
-        worn.gems().doPostAttack(ctx.player(), event.getEntity());
+        if (!runsHooks || Boolean.TRUE.equals(IN_OUTGOING_HOOK.get())) return;
+        IN_OUTGOING_HOOK.set(Boolean.TRUE);
+        try {
+            for (AffixInstance a : worn.active()) a.doPostAttack(ctx.player(), event.getEntity());
+            worn.gems().doPostAttack(ctx.player(), event.getEntity());
+        } finally {
+            IN_OUTGOING_HOOK.set(Boolean.FALSE);
+        }
     }
 
     @Override

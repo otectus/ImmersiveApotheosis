@@ -70,7 +70,14 @@ public record RulesS2C(
     public boolean outputAutomation() { return (modeFlags & FLAG_OUTPUT_AUTOMATION) != 0; }
     public boolean allowToggleHold() { return (modeFlags & FLAG_ALLOW_TOGGLE_HOLD) != 0; }
     public boolean shortSalvage() { return (modeFlags & FLAG_SHORT_SALVAGE) != 0; }
-    public boolean handsOnSigils() { return (modeFlags & FLAG_HANDS_ON_SIGILS) != 0; }
+    public boolean handsOnSigils() { return adventure && (modeFlags & FLAG_HANDS_ON_SIGILS) != 0; }
+    public boolean isStationActive(StationKind kind) {
+        if (!adventure || kind == null) return false;
+        if (kind == StationKind.SOCKETING) {
+            return isEnabled(StationKind.SOCKETING) || handsOnSigils();
+        }
+        return isEnabled(kind);
+    }
     public double maxReach() { return maxReachHundredths / 100.0; }
 
     public void encode(FriendlyByteBuf buf) {

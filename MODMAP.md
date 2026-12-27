@@ -30,15 +30,15 @@ com.otectus.immersiveapotheosis.bridge.runicskills   1 file
 com.otectus.immersiveapotheosis.bridge.smithing      1 file
 com.otectus.immersiveapotheosis.bridge.tanning       2 files
 com.otectus.immersiveapotheosis.category             5 files
-com.otectus.immersiveapotheosis.client               13 files
-com.otectus.immersiveapotheosis.client.compat.jade   2 files
+com.otectus.immersiveapotheosis.client               15 files
+com.otectus.immersiveapotheosis.client.compat.jade   3 files
 com.otectus.immersiveapotheosis.client.compat.jei    3 files
 com.otectus.immersiveapotheosis.client.scene         5 files
 com.otectus.immersiveapotheosis.command              1 file
 com.otectus.immersiveapotheosis.config               3 files
 com.otectus.immersiveapotheosis.minigame             24 files
 com.otectus.immersiveapotheosis.mixin                20 files
-com.otectus.immersiveapotheosis.mixin.client         6 files
+com.otectus.immersiveapotheosis.mixin.client         8 files
 com.otectus.immersiveapotheosis.network              12 files
 com.otectus.immersiveapotheosis.session              7 files
 com.otectus.immersiveapotheosis.station              19 files
@@ -76,6 +76,8 @@ _No datagen providers detected — assets and data JSON are hand-written._
 Run `check_mod.py` for a full consistency check (missing models, lang keys, textures).
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
+
+
 
 
 

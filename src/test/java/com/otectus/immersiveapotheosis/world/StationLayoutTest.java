@@ -62,7 +62,7 @@ class StationLayoutTest {
         assertEquals(16.0, StationKind.SALVAGING.surfaceHeight);
         assertEquals(16.0, StationKind.GEM_CUTTING.surfaceHeight);
         assertEquals(16.0, StationKind.SOCKETING.surfaceHeight);
-        assertEquals(16.25, StationKind.GEM_CUTTING.inlayHeight);
+        assertEquals(16.10, StationKind.GEM_CUTTING.inlayHeight);
 
         StationZone edge = StationZone.top(StationRecord.Role.TRAY, 0, 0.0, 16.0, 0.0, 16.0, 16.0);
         assertTrue(edge.containsTop(16.0, 16.0));

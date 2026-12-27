@@ -38,7 +38,7 @@ public abstract class SmithingQuickMoveMixin extends AbstractContainerMenu {
         if (index != this.getResultSlot()) return;
 
         SmithingRecipe selected = ((SmithingMenuAccessor) smithing).immersiveapotheosis$selectedRecipe();
-        if (selected != null && SmithingRoute.isSuppressedCoveredMenuWinner(selected)) {
+        if (selected != null && SmithingRoute.isSuppressedCoveredMenuWinner(player != null ? player.level() : null, selected)) {
             ((SmithingMenuAccessor) smithing).immersiveapotheosis$setSelectedRecipe(null);
             this.resultSlots.setRecipeUsed(null);
             this.resultSlots.setItem(0, ItemStack.EMPTY);

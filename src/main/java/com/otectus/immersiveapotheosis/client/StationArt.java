@@ -12,15 +12,21 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.client.resources.model.ModelManager;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.model.BakedModelWrapper;
 import net.minecraftforge.client.model.data.ModelData;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -28,7 +34,9 @@ import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
@@ -63,18 +71,76 @@ public final class StationArt {
     public static final int MARK_LOCK = 14;
     public static final int MARK_OVERFLOW = 15;
 
+    public static final long HAMMER_DOWNSWING_MS = 85L;
+    public static final long HAMMER_IMPACT_HOLD_MS = 140L;
+    public static final long HAMMER_SLAM_MS = 260L;
+
+    /** Computed hammer height and swing angle for windup, downward slam, impact dwell, and rebound. */
+    public record HammerPose(double lift, float angleDeg, boolean slamming, boolean impactLocked) {}
+
     /** Live physical motion snapshot driving realistic tool animations without 5 Hz view-sequence stutter. */
     public record ToolAnimContext(
             float continuousTicks,
             float charge,
+            float strikeCharge,
             float heat,
             float bend,
             long msSinceStrike,
             long msSinceBeat
     ) {
-        public static ToolAnimContext idle(float ticks) {
-            return new ToolAnimContext(ticks, 0F, 0F, 0F, 9999L, 9999L);
+        public ToolAnimContext(float continuousTicks, float charge, float heat, float bend,
+                               long msSinceStrike, long msSinceBeat) {
+            this(continuousTicks, charge, 0.75F, heat, bend, msSinceStrike, msSinceBeat);
         }
+
+        public static ToolAnimContext idle(float ticks) {
+            return new ToolAnimContext(ticks, 0F, 0F, 0F, 0F, 9999L, 9999L);
+        }
+    }
+
+    /**
+     * Pure deterministic hammer motion curve:
+     * windup raises & cocks back ({@code 90 - 42 * charge}); on release, accelerates downward ({@code u^3})
+     * to flush impact ({@code lift = 0.22, angle = 97°}), holds firmly on the stud, then rebounds to hover.
+     */
+    public static HammerPose hammerPose(boolean pressed, float charge, float strikeCharge,
+                                        long msSinceStrike, boolean reducedMotion) {
+        boolean activeSlam = msSinceStrike >= 0L && msSinceStrike < HAMMER_SLAM_MS
+                && !(pressed && charge > 0.04F && msSinceStrike >= HAMMER_IMPACT_HOLD_MS);
+        if (reducedMotion) {
+            return new HammerPose(activeSlam ? 0.26 : 0.65, 90.0F, activeSlam,
+                    activeSlam && msSinceStrike <= HAMMER_IMPACT_HOLD_MS);
+        }
+        if (activeSlam) {
+            float c = Mth.clamp(strikeCharge, 0.35F, 1.0F);
+            double startLift = 0.85 + 2.4 * c;
+            float startAngle = 90.0F - 42.0F * c;
+            double impactLift = 0.22;
+            float impactAngle = 97.0F;
+            if (msSinceStrike <= HAMMER_DOWNSWING_MS) {
+                float u = msSinceStrike / (float) HAMMER_DOWNSWING_MS;
+                float easeIn = u * u * u;
+                return new HammerPose(
+                        startLift + (impactLift - startLift) * easeIn,
+                        startAngle + (impactAngle - startAngle) * easeIn,
+                        true, true);
+            }
+            if (msSinceStrike <= HAMMER_IMPACT_HOLD_MS) {
+                float u = (msSinceStrike - HAMMER_DOWNSWING_MS) / (float) (HAMMER_IMPACT_HOLD_MS - HAMMER_DOWNSWING_MS);
+                return new HammerPose(impactLift + 0.06 * u, impactAngle - 4.0F * u, true, true);
+            }
+            float u = (msSinceStrike - HAMMER_IMPACT_HOLD_MS) / (float) (HAMMER_SLAM_MS - HAMMER_IMPACT_HOLD_MS);
+            float easeOut = 1.0F - (1.0F - u) * (1.0F - u);
+            return new HammerPose(
+                    (impactLift + 0.06) + (0.85 - (impactLift + 0.06)) * easeOut,
+                    93.0F + (90.0F - 93.0F) * easeOut,
+                    true, false);
+        }
+        if (pressed) {
+            float c = Mth.clamp(charge, 0.0F, 1.0F);
+            return new HammerPose(0.85 + 2.4 * c, 90.0F - 42.0F * c, false, false);
+        }
+        return new HammerPose(0.85, 90.0F, false, false);
     }
 
     public enum Tool {
@@ -119,8 +185,85 @@ public final class StationArt {
     }
 
     @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        Map<ResourceLocation, BakedModel> models = event.getModels();
+        for (Map.Entry<ResourceLocation, BakedModel> entry : models.entrySet()) {
+            ResourceLocation key = entry.getKey();
+            if (key instanceof ModelResourceLocation mrl
+                    && "apotheosis".equals(mrl.getNamespace())
+                    && "gem_cutting_table".equals(mrl.getPath())
+                    && !"inventory".equals(mrl.getVariant())) {
+                BakedModel original = entry.getValue();
+                if (original != null && !(original instanceof CleanGemCuttingModel)) {
+                    entry.setValue(new CleanGemCuttingModel(original));
+                }
+            }
+        }
+    }
+
+    @SubscribeEvent
     public static void onBakingCompleted(ModelEvent.BakingCompleted event) {
         LOGGED_MISSING.clear();
+    }
+
+    /** True iff any vertex of a baked block quad protrudes above the flat {@code y = 16} tabletop plane. */
+    public static boolean protrudesAboveTabletop(@Nullable int[] vertices) {
+        if (vertices == null || vertices.length < 12) return false;
+        int stride = vertices.length / 4;
+        if (stride < 3) return false;
+        for (int i = 0; i < 4; i++) {
+            if (Float.intBitsToFloat(vertices[i * stride + 1]) > 1.0005F) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Strips static decorative 3D surface clutter above {@code y = 16} on placed {@code apotheosis:gem_cutting_table}
+     * blocks while hands-on Gem Cutting is active, preserving the legs, slate slab, drawer pull, and resource-pack textures.
+     */
+    private static final class CleanGemCuttingModel extends BakedModelWrapper<BakedModel> {
+        private record CacheKey(@Nullable Direction side, @Nullable RenderType renderType) {}
+        private final Map<CacheKey, List<BakedQuad>> filteredCache = new ConcurrentHashMap<>();
+
+        CleanGemCuttingModel(BakedModel original) {
+            super(original);
+        }
+
+        private static List<BakedQuad> filter(List<BakedQuad> raw) {
+            if (raw.isEmpty()) return raw;
+            List<BakedQuad> kept = null;
+            for (int i = 0; i < raw.size(); i++) {
+                BakedQuad q = raw.get(i);
+                if (protrudesAboveTabletop(q.getVertices())) {
+                    if (kept == null) {
+                        kept = new ArrayList<>(raw.size());
+                        for (int j = 0; j < i; j++) kept.add(raw.get(j));
+                    }
+                } else if (kept != null) {
+                    kept.add(q);
+                }
+            }
+            return kept != null ? List.copyOf(kept) : raw;
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand) {
+            if (state == null || !StationCache.rules().isStationActive(StationKind.GEM_CUTTING)) {
+                return super.getQuads(state, side, rand);
+            }
+            return filteredCache.computeIfAbsent(new CacheKey(side, null),
+                    k -> filter(super.getQuads(state, side, rand)));
+        }
+
+        @Override
+        public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource rand,
+                                        ModelData extraData, @Nullable RenderType renderType) {
+            if (state == null || !StationCache.rules().isStationActive(StationKind.GEM_CUTTING)) {
+                return super.getQuads(state, side, rand, extraData, renderType);
+            }
+            return filteredCache.computeIfAbsent(new CacheKey(side, renderType),
+                    k -> filter(super.getQuads(state, side, rand, extraData, renderType)));
+        }
     }
 
     /** Backwards-compatible overload when stage is unavailable (observer fallback). */
@@ -181,8 +324,10 @@ public final class StationArt {
         }
         boolean still = com.otectus.immersiveapotheosis.config.ClientConfig.get(
                 com.otectus.immersiveapotheosis.config.ClientConfig.REDUCED_MOTION);
-        if (tool == Tool.HAMMER) lift = still ? .55 : anim.msSinceStrike()<145 ? .42 + anim.msSinceStrike()*.003
-                : .85 + (pressed ? 2.4 * Math.min(1,anim.charge()) : 0);
+        HammerPose hammerPose = tool == Tool.HAMMER
+                ? hammerPose(pressed, anim.charge(), anim.strikeCharge(), anim.msSinceStrike(), still)
+                : null;
+        if (hammerPose != null) lift = hammerPose.lift();
         Vec3 worldOff = StationLayout.localToWorld(BlockPos.ZERO, facing, loc.x, kind.inlayHeight + lift, loc.z);
 
         if (missing) {
@@ -214,11 +359,11 @@ public final class StationArt {
                     pose.translate(-.5,-4.4/16,-.8/16);
                 }
                 case HAMMER -> {
-                    // Rotate about the metal face at x=3.2, not the end of the handle.
+                    // Rotate about the striking face at x=3.2 so the face drives squarely onto the hot stud.
                     pose.mulPose(Axis.YP.rotationDegrees(33));
-                    float windup = still ? 0 : pressed ? 27*Math.min(1,anim.charge()) : 0;
-                    pose.mulPose(Axis.ZP.rotationDegrees(90-windup));
-                    pose.translate(-3.2/16,-12.6/16,-.5);
+                    float angle = hammerPose != null ? hammerPose.angleDeg() : 90.0F;
+                    pose.mulPose(Axis.ZP.rotationDegrees(angle));
+                    pose.translate(-3.2 / 16, -12.6 / 16, -.5);
                 }
                 case CUTTER -> {
                     float saw = pressed ? Mth.sin(t * 1.35F) * 6.5F : 0.0F;

@@ -49,11 +49,11 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
         if (level == null) return;
         BlockPos pos = be.getBlockPos();
         StationKind kind = StationHosts.kindOf(be.getBlockState());
-        if (kind == null || !StationCache.rules().isEnabled(kind)) return;
+        StationViewS2C view = StationCache.getPublicView(level, pos);
+        if (kind == null || (!StationCache.rules().isStationActive(kind) && view == null)) return;
 
         RENDERED_BY_BER.add(pos.immutable());
 
-        StationViewS2C view = StationCache.getPublicView(level, pos);
         OwnerViewS2C ownerView = StationCache.ownerViewFor(level.dimension().location(), pos);
         byte facing = resolveClientFacing(level, pos, kind, view);
         StationRay.PickResult aimed = computeAimed(level, pos, kind, facing, view, ownerView);
@@ -112,7 +112,7 @@ public final class StationRenderer implements BlockEntityRenderer<StationBlockEn
                 BlockPos pos = bhr.getBlockPos();
                 if (!drawn.contains(pos)) {
                     StationKind kind = StationHosts.kindOf(level.getBlockState(pos));
-                    if (kind != null && StationCache.rules().isEnabled(kind)) {
+                    if (kind != null && StationCache.rules().isStationActive(kind)) {
                         byte facing = resolveClientFacing(level, pos, kind, null);
                         StationRay.PickResult aimed = computeAimed(level, pos, kind, facing, null, null);
                         if (aimed != null) {

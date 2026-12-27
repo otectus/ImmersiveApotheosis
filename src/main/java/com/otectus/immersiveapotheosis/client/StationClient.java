@@ -96,6 +96,9 @@ public final class StationClient {
         int ackedExecuted;
         public int lastActions;
         public long lastStrikeMs;
+        public float lastStrikeCharge;
+        public int lastStrikeWorkX = 2048;
+        public int lastStrikeWorkY = 2048;
         public long lastBeatHitMs;
         public int lastWorkX = 2048;
         public int lastWorkY = 2048;
@@ -136,6 +139,12 @@ public final class StationClient {
             var view = StationCache.getPublicView(level, pos);
             return view != null && StationCache.isOccupied(level, pos) ? view.facing() : null;
         });
+        com.otectus.immersiveapotheosis.station.StationRules.setClientRuleOverlay(
+                new com.otectus.immersiveapotheosis.station.StationRules.ClientRuleOverlay() {
+                    @Override public boolean isSynced() { return StationCache.hasSyncedRules(); }
+                    @Override public boolean isEnabled(StationKind kind) { return StationCache.rules().isEnabled(kind); }
+                    @Override public boolean handsOnSigils() { return StationCache.rules().handsOnSigils(); }
+                });
     }
 
     public static boolean isWorking() { return activeWork != null; }
@@ -153,7 +162,7 @@ public final class StationClient {
             return false;
         }
         StationKind kind = com.otectus.immersiveapotheosis.world.StationHosts.kindOf(mc.level.getBlockState(bhr.getBlockPos()));
-        return kind != null && StationCache.rules().isEnabled(kind);
+        return kind != null && StationCache.rules().isStationActive(kind);
     }
 
     @Nullable
@@ -188,7 +197,13 @@ public final class StationClient {
     // ------------------------------------------------------------------ S2C handlers
 
     public static void onRules(RulesS2C msg) {
+        boolean prevGemCutting = StationCache.rules().isStationActive(StationKind.GEM_CUTTING);
         StationCache.putRules(msg);
+        boolean nextGemCutting = StationCache.rules().isStationActive(StationKind.GEM_CUTTING);
+        if (prevGemCutting != nextGemCutting) {
+            Minecraft mc = Minecraft.getInstance();
+            if (mc.levelRenderer != null) mc.levelRenderer.allChanged();
+        }
     }
 
     public static void onStationView(StationViewS2C msg) {
@@ -599,8 +614,18 @@ public final class StationClient {
                 w.impressionUntil = step+42;
                 w.prevStruckCount = struck;
                 w.lastStrikeMs = Util.getMillis();
+                w.lastStrikeCharge = (float) Math.max(0.35, w.previousForce);
+                w.lastStrikeWorkX = a.point().x();
+                w.lastStrikeWorkY = a.point().y();
                 StationEffects.playMilestoneSound(pos, net.minecraft.sounds.SoundEvents.ANVIL_LAND, 0.40F, centered ? 1.24F : .78F);
                 StationEffects.emitTypedParticles(pos, toolWorld, StationEffects.PARTICLE_LAVA, 4);
+            } else if (rs.stage() == com.otectus.immersiveapotheosis.minigame.WorkStage.STRIKE_ANCHORS
+                    && w.previousForce >= 0.08 && rs.hammerCharge() == 0.0
+                    && !sample.primary() && !sample.secondary()) {
+                w.lastStrikeMs = Util.getMillis();
+                w.lastStrikeCharge = (float) Math.max(0.25, w.previousForce);
+                w.lastStrikeWorkX = sample.x();
+                w.lastStrikeWorkY = sample.y();
             } else if (sample.secondary() && step - w.lastLoopStep >= 20) {
                 w.lastLoopStep = step;
                 if (rs.heat() > rs.heatHigh()) {

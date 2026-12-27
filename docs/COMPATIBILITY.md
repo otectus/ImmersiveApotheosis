@@ -4,7 +4,7 @@ Immersive Apotheosis is built around isolated, fail-safe integrations so optiona
 
 ## Platform & version availability
 
-- **Supported platform:** **Minecraft 1.20.1** on **Forge `47+`** (built and tested against Forge `47.4.23` on **Java 17**).
+- **Supported platform:** **Minecraft 1.20.1** on **Forge `47+`** (built and tested against Forge `47.4.23` on **Java 17**). A full **Minecraft 1.21.1 / NeoForge** port is maintained on the `neoforge-1.21.1` branch.
 - **Target build** `immersive-apotheosis-1.2.0.jar`, Forge 1.20.1 only. Use matching jars on both sides.
 - **Station scope** includes Simple and Full Reforging, Salvaging, Gem Cutting, Augmenting and the Smithing Table. Adventure and station rules determine availability. Other winning smithing recipes retain ordinary handling.
 
@@ -70,17 +70,17 @@ Use the Forge version pinned by the pack. The local Runecraft RPG snapshot uses 
 
 Use a compatible gem or sigil on the right mark, or crouch-use eligible equipment on the left mark. Immersive Apotheosis handles that job, including the seal, return rim and tray. This applies to gem setting, adding sockets, withdrawal and unnaming. Use an idle table with an empty hand for ordinary Hands-On Vanilla smithing. The rear strip and ordinary side faces stay available. Finish or return a staged job before changing activities. The winning recipe still determines what can be made.
 
-This optional client integration checks the version pair and both Diegesis hooks. It leaves other tables and all configuration files alone. Without Hands-On Vanilla, ordinary smithing opens the normal menu. Hands-On Vanilla and Diegesis are unnecessary on a dedicated server.
+This optional client integration checks the version pair and both Diegesis hooks, and follows live server config reloads (`stations.socketing` and `stations.sigils`) via `RulesS2C`. It leaves other tables and all configuration files alone. Without Hands-On Vanilla, ordinary smithing opens the normal menu. Hands-On Vanilla and Diegesis are unnecessary on a dedicated server.
 
 **Fallback for an unsupported pair with a conflict.** If the Diegesis focus screen still opens on a valid mark, close it and check for staged stock before supplying another item. Check the versions and the Immersive Apotheosis startup log. If selective routing is unavailable, close the game, set `smithing_table=false` in the affected client's `config/handson_vanilla.properties` and restart. This trades Hands-On Vanilla smithing for the normal menu. Leave `smithing_table_blocks` and unrelated settings unchanged. To restore Hands-On Vanilla smithing with a supported pair, set the option back to true and restart.
 
-If Jupiter omits the camera or discovery selector, close the game and edit `config/immersive_apotheosis-client.toml` directly. The defaults are `camera = "WORLD"` and `discovery = "AUTO"`. The named Runic Skills title overlay moves to the left during station use or when aiming at an enabled station. Its queue still advances. Look away after finishing to restore its normal placement.
+If Jupiter omits the camera or discovery selector, close the game and edit `config/immersive_apotheosis-client.toml` directly. The defaults are `camera = "WORLD"` and `discovery = "AUTO"`. The named Runic Skills title overlay moves to the upper-left margin (below the station card and above chat) during station use or when aiming at an enabled station. Its queue still advances. Look away after finishing to restore its normal placement.
 
 A separate installation with Runic Skills 2.5.4, Embeddium 0.3.31, Oculus 1.8.0, Complementary Unbound r5.10.1 and Excalibur V1.20 completed one scripted operation per workstation on a qualified character. Other shaders, resource packs and aspect ratios may change visibility.
 
 ### JEI, Jade and Patchouli
 
-JEI provides station guides and examples. Live eligibility and prices come from the table. There is no automatic recipe transfer. Jade uses cached discovery information. AUTO avoids duplicate idle hints. The station card takes priority over Jade’s block label during work and confirmation. Private quotes and bind warnings remain on the operator's display. Apotheosis supplies its own Patchouli guide.
+JEI provides station guides and examples. Live eligibility and prices come from the table. There is no automatic recipe transfer. Jade uses cached discovery information. AUTO avoids duplicate idle hints. The station card takes priority over Jade’s block label during work and confirmation. Private quotes and bind warnings remain on the operator's display. `StationJadePlugin` isolates all client-only types inside `StationJadeClient` so dedicated servers running Jade load plugins cleanly. Apotheosis supplies its own Patchouli guide.
 
 **Known viewer limitation.** JEI 15.20.0.135 logged an index error while assembling the native Apotheosis 7.4.8 socketing preview in its vanilla smithing category. The same preview error occurred with Immersive Apotheosis absent. The hands-on socketing operation completed with it installed. Use the station guide and live table to check inputs if that preview is missing.
 

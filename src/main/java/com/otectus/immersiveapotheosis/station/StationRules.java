@@ -14,11 +14,26 @@ import dev.shadowsoffire.placebo.reload.DynamicHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.Optional;
 
 /** Shared station rules: active hands-on policy, native drain checks, and stack tier resolution. */
 public final class StationRules {
+
+    /** Optional client-side live rule reader backed by {@code RulesS2C}, registered without importing client classes. */
+    public interface ClientRuleOverlay {
+        boolean isSynced();
+        boolean isEnabled(StationKind kind);
+        boolean handsOnSigils();
+    }
+
+    @Nullable private static volatile ClientRuleOverlay clientRuleOverlay;
+
+    public static void setClientRuleOverlay(@Nullable ClientRuleOverlay overlay) {
+        clientRuleOverlay = overlay;
+    }
 
     /**
      * Whether {@code kind} is currently controlled by the 1.2.0 hands-on in-world framework.
@@ -26,30 +41,61 @@ public final class StationRules {
      * and a registered adapter.
      */
     public static boolean handsOnActive(StationKind kind) {
+        return handsOnActive(null, kind);
+    }
+
+    /** Level-aware rule check: uses live-synced {@code RulesS2C} on connected clients after config reloads. */
+    public static boolean handsOnActive(@Nullable Level level, StationKind kind) {
         if (kind == null || !ImmersiveApotheosis.adventureEnabled()) return false;
         if (!StationHosts.retrofitAvailable(kind)) return false;
         if (StationController.adapter(kind) == null) return false;
         if (kind == StationKind.SOCKETING) {
-            return handsOnSocketingEnabled() || sigilsHandsOnActive();
+            return handsOnSocketingEnabled(level) || sigilsHandsOnActive(level);
+        }
+        if (level != null && level.isClientSide) {
+            ClientRuleOverlay overlay = clientRuleOverlay;
+            if (overlay != null && overlay.isSynced()) {
+                return overlay.isEnabled(kind);
+            }
         }
         return ServerConfig.isEnabled(kind);
     }
 
     /** True iff hands-on gem socketing on the smithing table is currently active. */
     public static boolean handsOnSocketingEnabled() {
+        return handsOnSocketingEnabled(null);
+    }
+
+    public static boolean handsOnSocketingEnabled(@Nullable Level level) {
         if (!ImmersiveApotheosis.adventureEnabled()) return false;
         if (!StationHosts.retrofitAvailable(StationKind.SOCKETING)) return false;
         if (StationController.adapter(StationKind.SOCKETING) == null) return false;
         if (!RunicSkillsBridge.allowsHandsOnSocketing()) return false;
+        if (level != null && level.isClientSide) {
+            ClientRuleOverlay overlay = clientRuleOverlay;
+            if (overlay != null && overlay.isSynced()) {
+                return overlay.isEnabled(StationKind.SOCKETING);
+            }
+        }
         return ServerConfig.isEnabled(StationKind.SOCKETING);
     }
 
     /** True iff hands-on sigil operations (Add Sockets, Withdrawal, Unnaming) on the smithing table are active. */
     public static boolean sigilsHandsOnActive() {
+        return sigilsHandsOnActive(null);
+    }
+
+    public static boolean sigilsHandsOnActive(@Nullable Level level) {
         if (!ImmersiveApotheosis.adventureEnabled()) return false;
         if (!StationHosts.retrofitAvailable(StationKind.SOCKETING)) return false;
         if (StationController.adapter(StationKind.SOCKETING) == null) return false;
         if (!RunicSkillsBridge.allowsHandsOnSocketing()) return false;
+        if (level != null && level.isClientSide) {
+            ClientRuleOverlay overlay = clientRuleOverlay;
+            if (overlay != null && overlay.isSynced()) {
+                return overlay.handsOnSigils();
+            }
+        }
         return ServerConfig.sigilsEnabled();
     }
 

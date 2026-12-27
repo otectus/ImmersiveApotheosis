@@ -34,22 +34,37 @@ import java.util.List;
 public final class StationHud {
     private static final ResourceLocation SKILL_TITLE = new ResourceLocation("runicskills", "title_overlay");
 
-    // The upstream renderer advances its queue as it draws. Render it once in the side margin.
-    @SubscribeEvent(priority = EventPriority.LOWEST)
+    record SkillTitleTransform(float tx, float ty, float scale) {}
+
+    /**
+     * Computes a compact upper-left placement for Runic Skills' centered title overlay
+     * (drawn natively around {@code x = width / 2, y = height / 4 + 3.5}) that clears the
+     * top station card, central workpiece, right minimap, and full 10-line bottom-left chat.
+     */
+    static SkillTitleTransform skillTitleTransform(int width, int height) {
+        float scale = Math.max(0.35F, Math.min(0.58F, width / 800.0F));
+        float tx = width * (0.16F - 0.5F * scale);
+        float ty = height * 0.30F - (height * 0.25F + 3.5F) * scale;
+        return new SkillTitleTransform(tx, ty, scale);
+    }
+
+    // Run at LOW (strictly before Diegesis' LOWEST HudSlide.begin listener) so canceling Pre never
+    // leaves an unmatched HudSlide depth/pose push while still rendering the overlay once in the margin.
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void positionSkillTitle(RenderGuiOverlayEvent.Pre event) {
         if (!SKILL_TITLE.equals(event.getOverlay().id())) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.screen != null || !(mc.gui instanceof ForgeGui gui)) return;
+        if (mc.screen != null || mc.options.hideGui || !(mc.gui instanceof ForgeGui gui)) return;
         if (!StationClient.isEngaged() && !StationClient.isAimingAtStation()) return;
         int width = event.getWindow().getGuiScaledWidth();
         int height = event.getWindow().getGuiScaledHeight();
-        float scale = Math.min(0.65F, width / 800F);
+        SkillTitleTransform tf = skillTitleTransform(width, height);
         var graphics = event.getGuiGraphics();
         event.setCanceled(true);
         graphics.pose().pushPose();
         try {
-            graphics.pose().translate(width * (0.21F - scale / 2), height * (0.65F - scale / 4), 0);
-            graphics.pose().scale(scale, scale, 1);
+            graphics.pose().translate(tf.tx(), tf.ty(), 0);
+            graphics.pose().scale(tf.scale(), tf.scale(), 1);
             event.getOverlay().overlay().render(gui, graphics, event.getPartialTick(), width, height);
         } finally {
             graphics.pose().popPose();
@@ -149,8 +164,9 @@ public final class StationHud {
                 && (pos == null || !StationClient.isAimingAtStation())) pos = av.resolved().host().pos();
         if (pos == null) return;
         StationKind kind = StationHosts.kindOf(mc.level.getBlockState(pos));
-        if (kind == null || !StationCache.rules().isEnabled(kind)) return;
+        if (kind == null) return;
         var view = StationCache.getPublicView(mc.level, pos);
+        if (!StationCache.rules().isStationActive(kind) && view == null) return;
         var v = StationCache.ownerViewFor(mc.level.dimension().location(), pos);
         boolean receipt = av != null && view != null && av.resolved().host().equals(view.host())
                 && av.resolved().revision() == view.revision();

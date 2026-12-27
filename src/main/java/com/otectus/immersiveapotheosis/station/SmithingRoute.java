@@ -59,11 +59,15 @@ public final class SmithingRoute implements StationRouter.SmithingOptInPredicate
     }
 
     public static boolean isOperationEnabled(@Nullable StationRecord.Op op) {
+        return isOperationEnabled(null, op);
+    }
+
+    public static boolean isOperationEnabled(@Nullable Level level, @Nullable StationRecord.Op op) {
         if (op == null || !ImmersiveApotheosis.adventureEnabled()) return false;
         if (!RunicSkillsBridge.allowsHandsOnSocketing()) return false;
         return switch (op) {
-            case SOCKET -> StationRules.handsOnSocketingEnabled();
-            case ADD, WITHDRAW, UNNAME -> StationRules.sigilsHandsOnActive();
+            case SOCKET -> StationRules.handsOnSocketingEnabled(level);
+            case ADD, WITHDRAW, UNNAME -> StationRules.sigilsHandsOnActive(level);
             default -> false;
         };
     }
@@ -74,8 +78,12 @@ public final class SmithingRoute implements StationRouter.SmithingOptInPredicate
      * that the covered recipe ignored, while NEVER suppressing genuine template-based winners (§3.6).
      */
     public static boolean isSuppressedCoveredMenuWinner(@Nullable SmithingRecipe winningRecipe) {
+        return isSuppressedCoveredMenuWinner(null, winningRecipe);
+    }
+
+    public static boolean isSuppressedCoveredMenuWinner(@Nullable Level level, @Nullable SmithingRecipe winningRecipe) {
         StationRecord.Op op = opForRecipe(winningRecipe);
-        return op != null && isOperationEnabled(op);
+        return op != null && isOperationEnabled(level, op);
     }
 
     // ------------------------------------------------------------------ Opt-in detection on idle smithing table
@@ -83,12 +91,12 @@ public final class SmithingRoute implements StationRouter.SmithingOptInPredicate
     @Override
     public boolean isOptInAddition(Level level, ItemStack stack) {
         if (stack.isEmpty() || !ImmersiveApotheosis.adventureEnabled()) return false;
-        if (!StationRules.handsOnActive(StationKind.SOCKETING)) return false;
+        if (!StationRules.handsOnActive(level, StationKind.SOCKETING)) return false;
 
-        if (StationRules.handsOnSocketingEnabled() && stack.getItem() instanceof GemItem) {
+        if (StationRules.handsOnSocketingEnabled(level) && stack.getItem() instanceof GemItem) {
             return true;
         }
-        if (StationRules.sigilsHandsOnActive()) {
+        if (StationRules.sigilsHandsOnActive(level)) {
             if (stack.is(Adventure.Items.SIGIL_OF_WITHDRAWAL.get())
                     || stack.is(Adventure.Items.SIGIL_OF_UNNAMING.get())) {
                 return true;
@@ -105,7 +113,7 @@ public final class SmithingRoute implements StationRouter.SmithingOptInPredicate
     @Override
     public boolean isOptInBase(Level level, ItemStack stack) {
         if (stack.isEmpty() || !ImmersiveApotheosis.adventureEnabled()) return false;
-        if (!StationRules.handsOnActive(StationKind.SOCKETING)) return false;
+        if (!StationRules.handsOnActive(level, StationKind.SOCKETING)) return false;
         if (!LootCategory.forItem(stack).isNone()) return true;
         if (SocketHelper.getSockets(stack) > 0) return true;
         if (AffixHelper.hasAffixes(stack)) return true;
@@ -137,7 +145,7 @@ public final class SmithingRoute implements StationRouter.SmithingOptInPredicate
         SmithingRecipe first = matches.get(0);
         StationRecord.Op op = opForRecipe(first);
         boolean covered = op != null;
-        boolean enabled = covered && isOperationEnabled(op);
+        boolean enabled = covered && isOperationEnabled(level, op);
         return Optional.of(new Winner(first, op, covered, enabled));
     }
 

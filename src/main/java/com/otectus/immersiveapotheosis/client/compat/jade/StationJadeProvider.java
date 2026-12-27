@@ -41,7 +41,7 @@ public final class StationJadeProvider implements IBlockComponentProvider {
     public void appendTooltip(ITooltip tooltip, BlockAccessor accessor, IPluginConfig config) {
         if (ClientConfig.get(ClientConfig.DISCOVERY) == ClientConfig.DiscoveryMode.HUD) return;
         StationKind kind = StationHosts.kindOf(accessor.getBlockState());
-        if (kind == null || !StationCache.rules().isEnabled(kind)) return;
+        if (kind == null || !StationCache.rules().isStationActive(kind)) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

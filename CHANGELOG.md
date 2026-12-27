@@ -25,10 +25,11 @@ Work directly on six tables in eleven hands-on workflows. The gear, ingredients 
 
 ### Compatibility and installation
 
-- Update client and server together to 1.2.0 on Forge 1.20.1 with Apotheosis 7.4.8, Placebo 8.6.2 or later and Apothic Attributes 1.3.5 or later. The station protocol is now 3.3.
+- Update client and server together to 1.2.0 on Forge 1.20.1 with Apotheosis 7.4.8, Placebo 8.6.2 or later and Apothic Attributes 1.3.5 or later (also available for Minecraft 1.21.1 / NeoForge on the `neoforge-1.21.1` branch). The station protocol is now 3.3.
+- Live server rule changes (`RulesS2C`) immediately update client station routing, Smithing Table suppression, HUD, and Jade discovery without reconnecting.
 - Leave Hands-On Vanilla smithing enabled with 1.6.0 and Diegesis beta.31 or 1.6.2 and beta.34. Marked Apotheosis work takes priority. Ordinary smithing, trims, upgrades and other winning recipes keep their usual route.
-- Runic Skills titles move away from the central work area. Smithing uses the crafting player's context where supported. JEI adds station guides and Jade shares discovery prompts. A known upstream JEI socketing preview issue remains documented in [Compatibility](docs/COMPATIBILITY.md#jei-jade-and-patchouli).
-- Binding Leather salvage respects recipe priority and item data. Worn jewelry keeps unrelated modifiers, removes its own effects on unequip and checks capped rarity. Apotheosis Adventure can be disabled without disabling administrative reports.
+- Runic Skills titles move into the upper-left margin, clear of the workpiece, station card and chat. Smithing uses the crafting player's context where supported. JEI adds station guides and Jade shares discovery prompts (with Jade's plugin entry isolated so dedicated servers running Jade load cleanly without client classloading errors). A known upstream JEI socketing preview issue remains documented in [Compatibility](docs/COMPATIBILITY.md#jei-jade-and-patchouli).
+- Binding Leather salvage respects recipe priority and item data. Worn jewelry keeps unrelated modifiers, guards outgoing-damage triggers against recursion, removes its own effects on unequip and checks capped rarity. Apotheosis Adventure can be disabled without disabling administrative reports.
 - Pack makers can supply station assistance through the public API. [Read the player guide](docs/WORKSTATIONS.md) for controls, costs and recovery.
 
 ## [1.1.1] - 2026-10-12

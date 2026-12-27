@@ -1,0 +1,145 @@
+name: Build, Asset Validation & GameTests (Forge 1.20.1)
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  forge-1-20-1:
+    name: Forge 1.20.1 (Java 17)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out ImmersiveApotheosis
+        uses: actions/checkout@v4
+
+      - name: Check out ImmersiveSmithing (main)
+        uses: actions/checkout@v4
+        with:
+          repository: otectus/ImmersiveSmithing
+          ref: main
+          path: _sisters/ImmersiveSmithing
+
+      - name: Check out ImmersiveTanning (main)
+        uses: actions/checkout@v4
+        with:
+          repository: otectus/ImmersiveTanning
+          ref: main
+          path: _sisters/ImmersiveTanning
+
+      - name: Check out ImmersiveJewelry (main)
+        uses: actions/checkout@v4
+        with:
+          repository: otectus/ImmersiveJewelry
+          ref: main
+          path: _sisters/ImmersiveJewelry
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Build sister mod JARs into flatDir libs/
+        run: |
+          mkdir -p libs
+          echo "::group::Build ImmersiveSmithing"
+          (cd "_sisters/ImmersiveSmithing" && chmod +x gradlew && ./gradlew jar --no-daemon)
+          echo "::endgroup::"
+          SMITHING_VER=$(grep '^mod_version=' "_sisters/ImmersiveSmithing/gradle.properties" | cut -d= -f2 | tr -d '\r')
+          SMITHING_JAR="_sisters/ImmersiveSmithing/build/libs/immersive-smithing-${SMITHING_VER}.jar"
+          test -f "$SMITHING_JAR"
+          cp "$SMITHING_JAR" "libs/immersive-smithing-${SMITHING_VER}.jar"
+
+          echo "::group::Build ImmersiveTanning"
+          (cd "_sisters/ImmersiveTanning" && chmod +x gradlew && ./gradlew jar --no-daemon)
+          echo "::endgroup::"
+          TANNING_VER=$(grep '^mod_version=' "_sisters/ImmersiveTanning/gradle.properties" | cut -d= -f2 | tr -d '\r')
+          TANNING_JAR="_sisters/ImmersiveTanning/build/libs/immersive-tanning-${TANNING_VER}.jar"
+          test -f "$TANNING_JAR"
+          cp "$TANNING_JAR" "libs/immersive-tanning-${TANNING_VER}.jar"
+
+          echo "::group::Build ImmersiveJewelry"
+          mkdir -p "_sisters/ImmersiveJewelry/libs"
+          JEWELRY_SMITHING_VER=$(grep '^immersive_smithing_version=' "_sisters/ImmersiveJewelry/gradle.properties" | cut -d= -f2 | tr -d '\r')
+          cp "$SMITHING_JAR" "_sisters/ImmersiveJewelry/libs/immersive-smithing-${JEWELRY_SMITHING_VER}.jar"
+          (cd "_sisters/ImmersiveJewelry" && chmod +x gradlew && ./gradlew jar --no-daemon)
+          echo "::endgroup::"
+          JEWELRY_VER=$(grep '^mod_version=' "_sisters/ImmersiveJewelry/gradle.properties" | cut -d= -f2 | tr -d '\r')
+          JEWELRY_JAR="_sisters/ImmersiveJewelry/build/libs/immersive-jewelry-${JEWELRY_VER}.jar"
+          test -f "$JEWELRY_JAR"
+          cp "$JEWELRY_JAR" "libs/immersive-jewelry-${JEWELRY_VER}.jar"
+
+          echo "SMITHING_VER=$SMITHING_VER" >> "$GITHUB_ENV"
+          echo "TANNING_VER=$TANNING_VER" >> "$GITHUB_ENV"
+          echo "JEWELRY_VER=$JEWELRY_VER" >> "$GITHUB_ENV"
+          ls -la libs/
+
+      - name: Clean build, signature check, unit tests & packaging
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon clean verifySignatures test build gameTestClasses smokeTestClasses smokeTestJar \
+            -Pimmersive_smithing_version="$SMITHING_VER" \
+            -Pimmersive_tanning_version="$TANNING_VER" \
+            -Pimmersive_jewelry_version="$JEWELRY_VER" \
+            -PnoEnchanting -PwithGeckoLib
+
+      - name: Verify generated affixes & packaged JAR resources
+        run: |
+          MOD_JAR=$(find "$PWD/build/libs" -maxdepth 1 -name 'immersive-apotheosis-*.jar' ! -name '*-smoketest.jar' ! -name '*-sources.jar' | head -n 1)
+          test -f "$MOD_JAR"
+          python3 tools/generate_jewelry_affixes.py --check
+          python3 tools/check_station_resources.py --jar "$MOD_JAR"
+
+      - name: Run Forge 1.20.1 GameTests (full companions)
+        run: |
+          ./gradlew --no-daemon runGameTestServer \
+            -Pimmersive_smithing_version="$SMITHING_VER" \
+            -Pimmersive_tanning_version="$TANNING_VER" \
+            -Pimmersive_jewelry_version="$JEWELRY_VER" \
+            -PnoEnchanting -PwithGeckoLib
+
+      - name: Run Forge 1.20.1 GameTests (standalone)
+        run: |
+          ./gradlew --no-daemon runGameTestServer \
+            -Pimmersive_smithing_version="$SMITHING_VER" \
+            -Pimmersive_tanning_version="$TANNING_VER" \
+            -Pimmersive_jewelry_version="$JEWELRY_VER" \
+            -PnoSmithing -PnoTanning -PnoJewelry -PnoEnchanting -PnoCurios
+
+      - name: Checksum JAR artifacts
+        run: |
+          cd build/libs
+          sha256sum immersive-apotheosis-*.jar | tee SHA256SUMS.txt
+
+      - name: Upload build artifacts and logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: forge-1.20.1-validation
+          path: |
+            build/libs/immersive-apotheosis-*.jar
+            build/libs/SHA256SUMS.txt
+            build/reports/tests/
+            build/reports/dependency-signatures.json
+            run-gametest/logs/latest.log
+          retention-days: 7

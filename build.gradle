@@ -82,6 +82,9 @@ minecraft {
 }
 
 repositories {
+    if (project.hasProperty('extraLibsDir')) {
+        flatDir { dirs project.property('extraLibsDir').toString() }
+    }
     flatDir { dirs 'libs' }
     maven {
         url = 'https://api.modrinth.com/maven'
@@ -95,6 +98,10 @@ repositories {
     maven {
         url = 'https://www.cursemaven.com'
         content { includeGroup 'curse.maven' }
+    }
+    maven {
+        url = 'https://dl.cloudsmith.io/public/geckolib3/geckolib/maven/'
+        content { includeGroup 'software.bernie.geckolib'; includeGroup 'com.eliotlash.mclib' }
     }
 }
 
@@ -116,10 +123,16 @@ dependencies {
 
     // Sister mods (bridge/<mod>, reached only after a ModList check). -PnoSmithing etc. test each absence.
     for (def sister : ['smithing', 'tanning', 'jewelry', 'enchanting']) {
+        if (sister == 'enchanting' && project.hasProperty('noEnchanting')) continue
         def override = localJarOverride("${sister}Jar")
         def dep = override != null ? fg.deobf(override) : fg.deobf("local:immersive-${sister}:${project.property("immersive_${sister}_version")}")
         compileOnly dep
         if (!project.hasProperty("no${sister.capitalize()}")) runtimeOnly dep
+    }
+    if (project.hasProperty('withGeckoLib')) {
+        def geckoVer = project.findProperty('geckolib_version') ?: '4.8.4'
+        gameTestCompileOnly fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckoVer}")
+        runtimeOnly fg.deobf("software.bernie.geckolib:geckolib-forge-${minecraft_version}:${geckoVer}")
     }
     // Jewelry's equipment slots; Jewelry falls back to built-in slots without it. The API is for the GameTests only.
     compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}:api")

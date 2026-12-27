@@ -38,6 +38,7 @@ public final class StationCache {
     public record AnchoredVerdict(ResolvedS2C resolved, StationRecord.Op op, OwnerViewS2C before, long receivedMs) {}
 
     private static volatile RulesS2C rules = defaultRules();
+    private static volatile boolean rulesSynced;
     private static final Map<Key, StationViewS2C> PUBLIC_VIEWS = new ConcurrentHashMap<>();
     private static final Map<Key, Long> LAST_SEQUENCES = new ConcurrentHashMap<>();
     @Nullable private static volatile OwnerViewS2C ownerView;
@@ -51,9 +52,12 @@ public final class StationCache {
 
     public static RulesS2C rules() { return rules; }
 
+    public static boolean hasSyncedRules() { return rulesSynced; }
+
     public static void putRules(RulesS2C next) {
         if (next.epoch() < rules.epoch()) return;
         rules = next;
+        rulesSynced = true;
     }
 
     public static void putPublicView(StationViewS2C view) {
@@ -189,7 +193,9 @@ public final class StationCache {
         ownerView = null;
         anchoredVerdict = null;
         SEEN_VERDICT_TX.clear();
+        StationScene.clearObserverState();
         rules = defaultRules();
+        rulesSynced = false;
     }
 
     /**

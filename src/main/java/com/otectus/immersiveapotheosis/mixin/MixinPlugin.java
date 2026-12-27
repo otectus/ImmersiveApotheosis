@@ -42,7 +42,9 @@ public class MixinPlugin implements IMixinConfigPlugin {
     }
 
     private static String version(String id) {
-        var file = FMLLoader.getLoadingModList().getModFileById(id);
+        var modList = FMLLoader.getLoadingModList();
+        if (modList == null) return "";
+        var file = modList.getModFileById(id);
         if (file == null) return "";
         return file.getMods().stream().filter(mod -> id.equals(mod.getModId()))
                 .map(mod -> mod.getVersion().toString()).findFirst().orElse("");

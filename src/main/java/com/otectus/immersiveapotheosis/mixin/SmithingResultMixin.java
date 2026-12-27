@@ -51,7 +51,7 @@ public abstract class SmithingResultMixin extends ItemCombinerMenu {
             locals = LocalCapture.CAPTURE_FAILHARD
     )
     private void immersiveapotheosis$suppressCoveredWinner(CallbackInfo ci, List<SmithingRecipe> list, SmithingRecipe recipe) {
-        if (!SmithingRoute.isSuppressedCoveredMenuWinner(recipe)) return;
+        if (!SmithingRoute.isSuppressedCoveredMenuWinner(this.level, recipe)) return;
 
         this.selectedRecipe = null;
         this.resultSlots.setRecipeUsed(null);
@@ -73,7 +73,7 @@ public abstract class SmithingResultMixin extends ItemCombinerMenu {
 
     @Inject(method = "mayPickup", at = @At("HEAD"), cancellable = true)
     private void immersiveapotheosis$guardStaleCoveredPickup(Player player, boolean present, CallbackInfoReturnable<Boolean> cir) {
-        if (this.selectedRecipe != null && SmithingRoute.isSuppressedCoveredMenuWinner(this.selectedRecipe)) {
+        if (this.selectedRecipe != null && SmithingRoute.isSuppressedCoveredMenuWinner(this.level, this.selectedRecipe)) {
             this.selectedRecipe = null;
             this.resultSlots.setRecipeUsed(null);
             this.resultSlots.setItem(0, ItemStack.EMPTY);

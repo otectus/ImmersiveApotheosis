@@ -1,6 +1,6 @@
 # Immersive Apotheosis
 
-*Forge 1.20.1 (`47+`, Java 17), for Apotheosis `7.4.8` (`[7.4.8,7.4.9)`).* The Immersive family's home for Apotheosis.
+*Forge 1.20.1 (`47+`, Java 17), for Apotheosis `7.4.8` (`[7.4.8,7.4.9)`).* Also available for NeoForge 1.21.1 (`neoforge-1.21.1` branch, Apotheosis `8.9.1`). The Immersive family's home for Apotheosis.
 
 In 1.2.0, choose a reforge offer, work the heated studs and take the finished gear from the tray. Eleven workflows across six tables put the tools and materials in the world. Check the cost before binding. Apotheosis supplies the recipes, rolls and limits.
 
@@ -12,7 +12,7 @@ In 1.2.0, choose a reforge offer, work the heated studs and take the finished ge
 
 **Required on both sides** Minecraft `1.20.1`, Forge `47+` (tested on `47.4.23`), Apotheosis `7.4.8` (`[7.4.8,7.4.9)`, Adventure module enabled), Placebo `8.6.2+` (tested on `8.6.3`), and Apothic Attributes `1.3.5+` (tested on `1.3.7`).
 
-**Optional integrations** Immersive Smithing (`1.0+`), Immersive Tanning (`1.0+`), Immersive Jewelry (`1.0+`), Curios (`5.14.1+1.20.1`+), ApothicCurios (`1.0+`), Iron's Spells 'n Spellbooks, Immersive Enchanting, Runic Skills, JEI (15+) and Jade (11+). Each integration activates automatically only when its corresponding mod is installed.
+**Optional integrations** Immersive Smithing (`1.0+`), Immersive Tanning (`1.0+`), Immersive Jewelry (`1.0+`), Curios (`5.14.1+1.20.1`+), ApothicCurios (`1.0+`), Iron's Spells 'n Spellbooks, Immersive Enchanting, Hands-On Vanilla + Diegesis, Runic Skills, JEI (15+) and Jade (11+). Each integration activates automatically only when its corresponding mod is installed.
 
 **Sharing the Smithing Table**  Keep Hands-On Vanilla smithing enabled with a [supported Diegesis pair](docs/COMPATIBILITY.md#runecraft-rpg-and-graphics-options). Use the right mark for gems and sigils. An ordinary empty-hand click at an idle table keeps the usual smithing interaction.
 
@@ -92,8 +92,8 @@ See [operator recovery commands](docs/COMMANDS.md) for `inspect` and `release`.
 
 ## Java & IMC API
 
-`com.otectus.immersiveapotheosis.api.ImmersiveApotheosisAPI` and `IPerformanceAssistSource`:
-- Register via `ImmersiveApotheosisAPI.registerAssistSource((player, station) -> ...)` during mod construction or `FMLCommonSetupEvent`, or send an IMC message to `"immersive_apotheosis"` with method `"assist_source"` and a `Supplier<IPerformanceAssistSource>` payload.
+`com.otectus.immersiveapotheosis.api.ImmersiveApotheosisAPI`, `IStationAssistSource` (1.2.0, all six stations including Augmenting), and legacy `IPerformanceAssistSource`:
+- Register via `ImmersiveApotheosisAPI.registerStationAssistSource((player, stationId) -> ...)` (or IMC `"station_assist_source"`) during mod construction or `FMLCommonSetupEvent`. Legacy `registerAssistSource` / IMC `"assist_source"` remain supported for the four original stations.
 - At performance start, `ServerConfig.TIMING_WINDOW_MULTIPLIER` is multiplied by every registered source's multiplier (each clamped to `0.5–2.0`, product clamped to `0.5–2.0`; exceptions or non-finite values count as `1.0`) and sent to the client at the start of work.
 
 ## License

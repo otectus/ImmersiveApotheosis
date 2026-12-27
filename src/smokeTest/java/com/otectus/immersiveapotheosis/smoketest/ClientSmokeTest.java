@@ -89,6 +89,9 @@ public final class ClientSmokeTest {
         Minecraft mc = Minecraft.getInstance();
         if (!initialized) {
             initialized = true;
+            mc.options.pauseOnLostFocus = false;
+            mc.options.enableVsync().set(false);
+            mc.getWindow().updateVsync(false);
             outDir = Path.of(prop);
             buildPlan();
         }
@@ -282,7 +285,8 @@ public final class ClientSmokeTest {
             });
         });
         step(label + ": settled near host", 60,
-                mc -> mc.player != null && basePos != null
+                mc -> mc.player != null && mc.level != null && basePos != null
+                        && com.otectus.immersiveapotheosis.world.StationHosts.kindOf(mc.level.getBlockState(basePos.offset(offsetX, 0, -2))) != null
                         && mc.player.blockPosition().distManhattan(basePos.offset(offsetX, 0, -2)) <= 3
                         && stepTicks >= 5);
 
