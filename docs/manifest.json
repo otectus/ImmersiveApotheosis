@@ -1,0 +1,95 @@
+{
+  "project_slug": "immersive-apotheosis",
+  "project_title": "Immersive Apotheosis",
+  "mod_id": "immersive_apotheosis",
+  "publish_to_site": true,
+  "versions": [
+    "1.20.1"
+  ],
+  "loaders": [
+    "Forge"
+  ],
+  "guides": [
+    {
+      "file": "GETTING_STARTED.md",
+      "slug": "immersive-apotheosis-getting-started",
+      "title": "Immersive Apotheosis: Getting Started",
+      "nav_title": "Getting Started",
+      "section": "players",
+      "order": 1,
+      "summary": "Requirements, installation, in-world controls, and a first 10 minutes walkthrough for Immersive Apotheosis 1.2.0 on Forge 1.20.1."
+    },
+    {
+      "file": "WORKSTATIONS.md",
+      "slug": "immersive-apotheosis-performed-stations",
+      "title": "Immersive Apotheosis: Performed Stations",
+      "nav_title": "Performed Stations",
+      "section": "players",
+      "order": 2,
+      "summary": "Step-by-step phases, controls, score bands, and outcomes for all six workstations."
+    },
+    {
+      "file": "CRAFTSMANSHIP_BRIDGES.md",
+      "slug": "immersive-apotheosis-craftsmanship-bridges",
+      "title": "Immersive Apotheosis: Craftsmanship & Bridges",
+      "nav_title": "Craftsmanship & Bridges",
+      "section": "players",
+      "order": 3,
+      "summary": "Player-made Fine and Masterwork socket floors, Smith's Forge gem melt protection, Binding Leather salvaging, and Gem Dust polishing bridges."
+    },
+    {
+      "file": "JEWELRY.md",
+      "slug": "immersive-apotheosis-jewelry",
+      "title": "Immersive Apotheosis: Immersive Jewelry",
+      "nav_title": "Immersive Jewelry",
+      "section": "players",
+      "order": 4,
+      "summary": "Jewelry loot categories, all 50 built-in affixes, borrowed gem bonuses, worn rarity and socket caps, and tooltip breakdowns."
+    },
+    {
+      "file": "COMMANDS.md",
+      "slug": "immersive-apotheosis-commands",
+      "title": "Immersive Apotheosis: Commands",
+      "nav_title": "Commands",
+      "section": "pack-makers",
+      "order": 5,
+      "summary": "Operator diagnostics with /immersiveapotheosis report and gesture bypass via the immersive_apotheosis.bypass_performances permission node."
+    },
+    {
+      "file": "CONFIGURATION.md",
+      "slug": "immersive-apotheosis-configuration",
+      "title": "Immersive Apotheosis: Configuration",
+      "nav_title": "Configuration",
+      "section": "pack-makers",
+      "order": 6,
+      "summary": "Complete reference for server rules and local accessibility, presentation and control settings."
+    },
+    {
+      "file": "COMPATIBILITY.md",
+      "slug": "immersive-apotheosis-compatibility",
+      "title": "Immersive Apotheosis: Compatibility",
+      "nav_title": "Compatibility",
+      "section": "pack-makers",
+      "order": 7,
+      "summary": "Required dependencies, sister-mod bridges, ApothicCurios hook exclusion, Iron's Spellbooks, Runic Skills, and protocol 3.3 multiplayer sync."
+    },
+    {
+      "file": "PACK_AUTHORS.md",
+      "slug": "immersive-apotheosis-pack-authors",
+      "title": "Immersive Apotheosis: Pack Authors",
+      "nav_title": "Pack Authors",
+      "section": "pack-makers",
+      "order": 8,
+      "summary": "Custom jewelry affixes, explicit gem bonuses, polishing dust tags, station artwork, ImmersiveApotheosisAPI, and world safety."
+    },
+    {
+      "file": "FAQ.md",
+      "slug": "immersive-apotheosis-faq",
+      "title": "Immersive Apotheosis: FAQ & Troubleshooting",
+      "nav_title": "FAQ & Troubleshooting",
+      "section": "players",
+      "order": 9,
+      "summary": "Troubleshooting workbench controls, socket floors, jewelry caps, melt protection, multiplayer protocol mismatches, and bug report steps."
+    }
+  ]
+}

@@ -93,7 +93,7 @@ final class CuttingSimulation extends AbstractWorkSimulation {
                 harm(0.012);
             } else if (distance(cursor, contact) <= tolerance(125)) {
                 heat += 0.012;
-                int grindSteps = definition.tier() == 5 ? 90 : 100;
+                int grindSteps = definition.tier() == 5 ? 65 : 75;
                 if (heat <= 0.76) f.depth += 1.0 / grindSteps;
                 else {
                     f.depth += 1.0 / 180.0;
@@ -122,7 +122,7 @@ final class CuttingSimulation extends AbstractWorkSimulation {
         if (sector != f.polishSector) {
             f.polishSector = sector;
             f.polishDwell = 1;
-        } else if (++f.polishDwell >= (definition.tier() == 5 ? 4 : 5)) {
+        } else if (++f.polishDwell >= (definition.tier() == 5 ? 2 : 3)) {
             f.polishMask |= 1 << sector;
             f.polishDwell = 0;
             if (f.polishMask == 0xFFF) {

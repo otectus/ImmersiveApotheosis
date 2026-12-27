@@ -1,172 +1,100 @@
 # Immersive Apotheosis
 
-*Forge 1.20.1, for Apotheosis 7.x.* The Immersive family's home for Apotheosis.
+*Forge 1.20.1 (`47+`, Java 17), for Apotheosis `7.4.8` (`[7.4.8,7.4.9)`).* The Immersive family's home for Apotheosis.
 
-Apotheosis decides what is rolled; your skill decides how well it lands, never beyond Apotheosis's own bounds.
+In 1.2.0, choose a reforge offer, work the heated studs and take the finished gear from the tray. Eleven workflows across six tables put the tools and materials in the world. Check the cost before binding. Apotheosis supplies the recipes, rolls and limits.
 
-- **Performed stations.** Reforging, salvaging, socketing a gem and cutting a gem become hands-on crafting processes.
-- **Master craftsmanship leaves room for gems.** Player-made Fine and Masterwork smithing, leatherwork and jewelry
-  always have sockets.
-- **Jewelry takes affixes and gems.** Immersive Jewelry pieces reforge, socket and salvage like gear, and their
-  affixes and gems work while worn, under Jewelry's own rules.
-- **The family fits together.** The Smith's Forge will not melt socketed gems, salvaging yields Binding Leather, and
-  Apotheosis's gem dust makes Polishing Compound.
+- **Hands-on stations.** Work directly on six existing tables. Reforge equipment, salvage parts, cut gems, augment affixes and use gems or sigils at the Smithing Table.
 
-Hard dependencies: Apotheosis 7.x, Placebo and Apothic Attributes. Immersive Smithing, Tanning and Jewelry, Curios
-and ApothicCurios are optional; each part of this mod turns on only when its mods are present.
+- **Master craftsmanship leaves room for gems.** Player-made Fine and Masterwork smithing, leatherwork, and jewelry always have guaranteed socket floors.
+- **Jewelry takes affixes and gems.** Immersive Jewelry pieces reforge, socket, and salvage like gear, and their affixes and gems work while worn under Jewelry's own equipment rules.
+- **The family fits together.** The Smith's Forge refuses to melt gear with socketed gems, salvaging yields Binding Leather instead of vanilla leather, and Apotheosis's Gem Dust crafts Polishing Compound.
+
+**Required on both sides** Minecraft `1.20.1`, Forge `47+` (tested on `47.4.23`), Apotheosis `7.4.8` (`[7.4.8,7.4.9)`, Adventure module enabled), Placebo `8.6.2+` (tested on `8.6.3`), and Apothic Attributes `1.3.5+` (tested on `1.3.7`).
+
+**Optional integrations** Immersive Smithing (`1.0+`), Immersive Tanning (`1.0+`), Immersive Jewelry (`1.0+`), Curios (`5.14.1+1.20.1`+), ApothicCurios (`1.0+`), Iron's Spells 'n Spellbooks, Immersive Enchanting, Runic Skills, JEI (15+) and Jade (11+). Each integration activates automatically only when its corresponding mod is installed.
+
+**Sharing the Smithing Table**  Keep Hands-On Vanilla smithing enabled with a [supported Diegesis pair](docs/COMPATIBILITY.md#runecraft-rpg-and-graphics-options). Use the right mark for gems and sigils. An ordinary empty-hand click at an idle table keeps the usual smithing interaction.
+
+## Documentation
+
+Full player and pack-maker guides live in [the documentation index](docs/README.md):
+
+- [Getting Started](docs/GETTING_STARTED.md) — requirements, installation, controls, and your first 10 minutes
+- [Performed Stations](docs/WORKSTATIONS.md) — controls, costs and outcomes for all six tables
+- [Craftsmanship & Bridges](docs/CRAFTSMANSHIP_BRIDGES.md) — socket floors, Smith's Forge melt guard, Binding Leather salvage, and Gem Dust polishing
+- [Immersive Jewelry](docs/JEWELRY.md) — jewelry categories, all 50 affixes, borrowed gem bonuses, and worn balance caps
+- [Commands](docs/COMMANDS.md), [Configuration](docs/CONFIGURATION.md), [Compatibility](docs/COMPATIBILITY.md), [Pack Authors](docs/PACK_AUTHORS.md), and [FAQ & Troubleshooting](docs/FAQ.md)
 
 ## Performed stations
 
-Use Apotheosis's tables as usual. Committing to a salvage, cut, setting or reforge opens a workbench over the
-existing table. The highlighted workpiece, tool targets and stage instructions show what to do next.
+Work directly on the table with your main hand. Place inputs on the top marks, select a job and review the price and risks. Use the seal, wait for readiness and confirm with a new Enter or attack. During the count-in, Escape or Exit (default Backspace) cancels for free. After binding, either control requires a second press within 40 ticks to abandon. Paid costs still apply.
 
-- **Three-second preparation.** Esc during this count-in cancels for free.
-- **Work directly on the material.** Aim with the mouse. Left click/drag/hold uses the primary tool; right
-  click/drag/hold uses the contextual tool. Space and Left Shift are the rebindable keyboard alternatives
-  (*Options > Controls > Immersive Apotheosis*). Watch the on-screen targets and safe ranges.
-- **Different processes.** Salvaging cuts seams and extracts components; socketing aligns a gem and bends
-  opposing retainers; cutting aligns, grinds and polishes facets; reforging heats magical bindings, strikes their
-  anchors and traces a seal.
-- **Learn and recover.** Release to reposition, cool a facet, or correct insufficient pressure. Overcutting,
-  excessive force and off-path work reduce the attempt's quality. These marks do not add permanent item damage.
+Use primary (left mouse or R) and secondary (right mouse or G). Move with the mouse or arrows, fine-tune with Left Control and recenter with Home. Collect from the tray and return unused stock at the front rim. WORLD is the default camera. Customize station bindings under Controls and assistance in the client configuration.
 
-Familiar operations target 20–40 seconds, with up to 60 seconds to finish. Rarer work adds components, facets or
-anchors. A completed operation resolves immediately; the time limit judges unfinished work, while an abandoned
-or disconnected session follows the existing failure rules. Esc once asks to abandon; Esc again confirms (a held Esc
-does not). The verdict stays on the table until you dismiss it (Esc, Enter or a click); if the menu closes first, the
-verdict is written to chat.
-
-The score (0–100) gives the existing outcome band: **Perfect** 90+, **Stable** 80+, **Frayed** 65+, **Weak** 50+,
-**Failed** 35+, **Shattered** below 35. Essential unfinished stages cannot grant a successful setting, cut or reforge.
-Apotheosis still determines every recipe, item, affix and cost.
-
-| Station | Process | Result |
-|---|---|---|
-| Salvaging Table | Sever bindings, then pull components along their extraction paths; one operation for the batch | Each output stays inside Apotheosis's count range: 65 gives its average, 100 its maximum. Abandoning yields the minimum. Small batches remain instant. |
-| Smithing table (socketing a gem) | Position and rotate the gem, then bend opposing retainers to balanced pressure | Weak or better sets the gem exactly as Apotheosis would. Failure keeps the gem untouched. |
-| Gem Cutting Table | Rotate each facet to the wheel, grind to depth while managing heat, then polish its surface | Stable or better performs Apotheosis's upgrade; Perfect gives half the gem dust back. Failure keeps both gems and spends the configured dust/materials. |
-| Reforging tables | Heat magical bindings, aim and charge hammer strikes, then trace the new seal | Stable or better keeps the selected roll. Frayed/Weak keeps its affixes and rarity at lower rolls. Failure spends gem dust and levels, keeps rarity materials, and rolls new choices. |
-
-The operation locks the table's inventory while it runs. Clients send pointer/tool input; the server runs the same
-simulation and decides the result. These workbenches also function without the other Immersive mods installed.
-Update the mod on both the client and server together; the new work input protocol replaces the previous one.
+[All eleven workflows](docs/WORKSTATIONS.md) cover both reforge tables, quick and batch salvage, gem cutting, upgrading (two Enhancement sigils), rerolling (one), gem setting, adding sockets, withdrawal and unnaming. Ordinary smithing remains available. Install matching client and server versions for protocol 3.3.
 
 ## Master craftsmanship
 
-Player-made work always has at least this many sockets:
+Qualifying player-made equipment always has at least this many sockets:
 
-| | Fine | Masterwork |
+| Craft Grade | Minimum Sockets | Qualifying Sources |
 |---|---|---|
-| Sockets | 1 | 2 |
+| **Fine** | `1` | Smithing *Fine*, Tanning *Fine*, Jewelry *Fine* & *Exceptional* |
+| **Masterwork** | `2` | Smithing *Masterwork*, Tanning *Masterwork*, Jewelry *Masterwork* |
 
-"Player-made" means:
-- Immersive Smithing pieces with a Maker's Mark, never Faulty;
-- Immersive Tanning leatherwork a player stitched;
-- Immersive Jewelry pieces with a jeweler's name (Jewelry's Fine and Exceptional count as Fine).
+"Player-made" requires:
+- **Immersive Smithing:** Carries a player Maker's Mark and is not Faulty.
+- **Immersive Tanning:** Bench-stitched by a player (`ImmersiveTanningAPI.playerMade`; excludes villager-crafted leatherwork).
+- **Immersive Jewelry:** Carries a jeweler's `maker` name (subject to `jewelry.maxSockets`, default `1`).
 
-Loot and villager work have no maker and no floor. This is a floor, not a bonus: reforging and Sigils of Socketing
-work as usual, and floor sockets count toward the sigils' maximum.
+Loot drops and villager trades receive no floor. Floors are evaluated live via `GetItemSocketsEvent` (never baked into NBT), remain idempotent across repeated reforges, and count toward Apotheosis's Sigil of Socketing limit.
 
 ## Immersive Jewelry and Apotheosis
 
-Rings, amulets, bracelets and circlets have their own Apotheosis categories:
-- **rings** roll offensive affixes: critical strikes, life steal, armor pierce;
-- **amulets** defensive: health, armor, healing, damage reduction;
-- **bracelets** dexterity: draw speed, arrow damage, attack speed, mining;
-- **circlets** the mind: experience, reach, and spell power with Iron's Spellbooks.
+Rings, amulets, bracelets, and circlets register dedicated Apotheosis `LootCategory` entries (`immersive_apotheosis:ring`, `amulet`, `bracelet`, `circlet`) with 50 built-in affix JSON files:
+- **Rings (Offense, 11 affixes):** Critical chance, critical damage, life steal, armor/protection pierce, bleeding, weakness, speed, luck, experience, ancient knowledge.
+- **Amulets (Defense, 13 affixes):** Max health, armor, toughness, overheal, healing received, knockback resistance, movement speed, experience, resistance/instant health when hurt, magic/fire/explosion damage reduction.
+- **Bracelets (Dexterity, 11 affixes):** Bow draw speed, arrow damage, arrow velocity, attack speed, mining speed, block reach, speed, haste, fall damage reduction.
+- **Circlets (Mind, 11 base + 4 Iron's Spellbooks):** Experience, block/entity reach, max health, mining speed, luck, healing received, magic damage reduction, haste, blindness retaliation, ancient knowledge — plus spell power, max mana, mana regen, and cooldown reduction when Iron's Spells 'n Spellbooks is loaded.
 
-Every gem, including other mods' gems, fits jewelry by borrowing one of its own bonuses:
-- rings take a gem's melee bonus;
-- bracelets its ranged bonus;
-- amulets its body-armor bonus;
-- circlets its helmet bonus.
+Every registered Apotheosis or addon gem without an explicit jewelry bonus automatically borrows a transferable bonus (`AttributeBonus`, `MultiAttrBonus`, `DamageReductionBonus`, or `PotionBonus`) on reload — melee for rings, ranged for bracelets, body armor for amulets, and helmet for circlets.
 
-Worn pieces apply their affixes and gems through Immersive Jewelry's rules:
-- a broken piece does nothing;
-- only as many pieces of a form count as Jewelry allows;
-- the jewelry settings below keep five slots' worth of power in proportion.
-
-A piece's tooltip shows exactly what it grants when worn, which affixes are dormant, and whether its rarity is capped.
+Worn pieces apply bonuses through Immersive Jewelry's `IJewelryEffectContributor` system (broken pieces are inert; per-form slot caps apply; `jewelry.maxRarity = "apotheosis:epic"`, `0.5` affix/gem attribute scaling, `maxSockets = 1`, and `maxActiveAffixes = 2` by default). Tooltips show exact worn values, rarity-cap notices, and dormant affixes.
 
 ## Configuration
 
-`serverconfig/immersive_apotheosis-server.toml` is per world and synced to clients.
+Per-world server config at `<world>/serverconfig/immersive_apotheosis-server.toml` (seed new modpack worlds via `defaultconfigs/immersive_apotheosis-server.toml`), synced automatically to clients:
 
 | Section | Option | Default | Notes |
 |---|---|---|---|
-| sockets | `enabled` | true | socket floors for player-made work |
-| | `fineFloor`, `masterworkFloor` | 1, 2 | 0-3 |
-| | `smithing`, `tanning`, `jewelry` | true | which mods' work gets floors |
-| smithing | `refuseSocketedMelting` | true | the Smith's Forge refuses gear with socketed gems (pry them out with a Sigil of Withdrawal) |
-| tanning | `bindingLeatherSalvage` | true | salvaging yields Binding Leather instead of vanilla leather |
-| jewelry | `enabled` | true | master switch for jewelry's Apotheosis categories |
-| | `rings`, `amulets`, `bracelets`, `circlets` | true | per form |
-| | `maxRarity` | `apotheosis:epic` | worn jewelry counts as at most this rarity |
-| | `affixValueMultiplier`, `gemValueMultiplier` | 0.5, 0.5 | scale worn jewelry's attributes; 1.0 is gear parity |
-| | `maxSockets` | 1 | 0-3 |
-| | `maxActiveAffixes` | 2 | stat affixes act first; the rest are dormant |
-| stations | `salvaging`, `socketing`, `gemCutting`, `reforging` | true | off: Apotheosis's instant behaviour |
-| | `creativeBypass` | false | creative players use the stations instantly |
-| | `allowPermissionBypass` | true | players with `immersive_apotheosis.bypass_performances` use them instantly |
-| | `timingWindowMultiplier` | 1.0 | 0.5-2.0; above 1 widens spatial, alignment, pressure and heat tolerances |
-| | `sessionGraceSeconds` | 5 | extra seconds allowed for input after the 60-second work limit |
-| | `salvageMinOutputs` | 4 | batches whose best case yields fewer items salvage instantly |
-| | `reforgeFrayedRetention`, `reforgeWeakRetention` | 0.75, 0.45 | share of each affix's roll a partial reforge keeps |
-| | `reforgeFailureCost` | `DUST_AND_LEVELS` | also `FULL` or `NONE` |
-| | `gemCuttingFailureCost` | `BOTH` | dust and materials; also `DUST`, `MATERIALS`, `NONE` |
-| | `gemCuttingPerfectDustRefund` | 0.5 | |
-| | `socketingFailureDurability` | 0 | durability a failed setting costs |
+| `sockets` | `enabled` | `true` | Master switch for player-made socket floors |
+| | `fineFloor`, `masterworkFloor` | `1`, `2` | Range `0–3` |
+| | `smithing`, `tanning`, `jewelry` | `true` | Per-mod socket floor toggles |
+| `smithing` | `refuseSocketedMelting` | `true` | Smith's Forge refuses gear with socketed gems until withdrawn |
+| `tanning` | `bindingLeatherSalvage` | `true` | Rewrites vanilla-leather salvage outputs to `immersive_tanning:binding_leather` (`/reload` to refresh) |
+| `jewelry` | `enabled` | `true` | Master switch for jewelry Apotheosis categories |
+| | `rings`, `amulets`, `bracelets`, `circlets` | `true` | Per-form category toggles |
+| | `maxRarity` | `"apotheosis:epic"` | Maximum effective rarity of worn jewelry affixes |
+| | `affixValueMultiplier`, `gemValueMultiplier` | `0.5`, `0.5` | Range `0.0–2.0` (`1.0` = full gear parity) |
+| | `maxSockets` | `1` | Range `0–3`; overrides higher socket floors on jewelry unless raised |
+| | `maxActiveAffixes` | `2` | Range `0–8`; stat affixes activate first, remainder become dormant |
+| `stations` | `salvaging`, `socketing`, `gemCutting`, `reforging`, `augmenting` | `true` | Controls hands-on routing. Simple Reforging and sigils inherit by default |
 
-## Datapacks
+See [Configuration](docs/CONFIGURATION.md) for server economics, per-station difficulty, accessibility, camera and client controls.
 
-The jewelry affixes are ordinary Apotheosis affix files under
-`data/immersive_apotheosis/affixes/jewelry/<form>/`, targeting the categories `immersive_apotheosis:ring`,
-`immersive_apotheosis:amulet`, `immersive_apotheosis:bracelet` and `immersive_apotheosis:circlet`. A datapack can
-override them or add its own, and a gem file can give these categories their own bonus (it is used instead of a
-borrowed one).
+## Commands & Permissions
 
-## Commands
+See [operator recovery commands](docs/COMMANDS.md) for `inspect` and `release`.
 
-`/immersiveapotheosis report` (operators) shows:
-- which bridges are active;
-- the jewelry categories and how many gem bonuses were borrowed;
-- whether ApothicCurios leaves jewelry to Immersive Jewelry;
-- which salvaging recipes now yield Binding Leather.
+- `/immersiveapotheosis report` (operator permission level `2`) — prints loaded Apotheosis & Immersive Apotheosis versions, active sister-mod bridges, jewelry categories & borrowed gem bonus counts, ApothicCurios exclusion status, performed vs. instant station modes, and rewritten Binding Leather salvaging recipes.
+- `immersive_apotheosis.bypass_performances` (Forge boolean permission node, default `false`) — allows granted players to perform station actions instantly when `stations.allowPermissionBypass = true`.
 
-## Compatibility
+## Java & IMC API
 
-- **ApothicCurios** runs every equipped curio's hook affixes. Jewelry runs its own through Immersive Jewelry, so this
-  mod leaves jewelry out of ApothicCurios's list, and nothing fires twice. The report shows whether that worked. If it
-  ever does not, jewelry stops running hooks itself rather than doubling them.
-- **Immersive Enchanting** has its own Apotheosis enchanting-table support; nothing here changes enchanting.
-- **EasyMagic** does not take over Apotheosis's enchanting table.
-- Clients need the mod: performances are drawn and played on the client, and the server judges them.
-
-## Java API
-
-`com.otectus.immersiveapotheosis.api.ImmersiveApotheosisAPI`. Register during mod construction or
-`FMLCommonSetupEvent`, or send an IMC message to `immersive_apotheosis` whose method is `assist_source` and whose
-payload is a `Supplier<IPerformanceAssistSource>`.
-
-- `IPerformanceAssistSource.windowMultiplier(player, station)`: per-player crafting assistance. When a performance
-  starts, the server's `timingWindowMultiplier` is multiplied by every registered source's answer (each clamped to
-  0.5..2.0, the product clamped again), and the client receives and simulates that final window. A skill mod widens
-  the window for a practised player this way; the server still judges every input.
-- Performed salvaging hands the outputs the table cannot hold to Apotheosis's own `SalvagingMenu#giveItem`, exactly
-  as an instant salvage does, so a mod that hooks that method sees performed salvage too.
-
-## Building and testing
-
-```
-python3 tools/sync_libs.py          # the sister mods' jars (from their builds) and ApothicCurios, into libs/
-./gradlew build                     # jar in build/libs, plus the JUnit suite (the performance engine)
-./gradlew runGameTestServer         # server GameTests: bridges, jewelry, and the four stations on real tables
-./gradlew runGameTestServer -PapothicCurios                     # with ApothicCurios
-./gradlew runGameTestServer -PnoSmithing -PnoTanning -PnoJewelry -PnoEnchanting -PnoCurios   # standalone
-./gradlew runClient -PsmokeTest     # client agent: completes all four processes through real mouse/key routing
-./gradlew build smokeTestJar && python3 tools/packtest/ultima_pack_test.py   # the Ultima modpack (isolated copy)
-python3 tools/generate_jewelry_affixes.py --check   # the jewelry affixes against Apotheosis's own
-```
+`com.otectus.immersiveapotheosis.api.ImmersiveApotheosisAPI` and `IPerformanceAssistSource`:
+- Register via `ImmersiveApotheosisAPI.registerAssistSource((player, station) -> ...)` during mod construction or `FMLCommonSetupEvent`, or send an IMC message to `"immersive_apotheosis"` with method `"assist_source"` and a `Supplier<IPerformanceAssistSource>` payload.
+- At performance start, `ServerConfig.TIMING_WINDOW_MULTIPLIER` is multiplied by every registered source's multiplier (each clamped to `0.5–2.0`, product clamped to `0.5–2.0`; exceptions or non-finite values count as `1.0`) and sent to the client at the start of work.
 
 ## License
 

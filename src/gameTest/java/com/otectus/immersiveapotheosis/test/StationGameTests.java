@@ -7,13 +7,23 @@ import net.minecraftforge.gametest.GameTestHolder;
 import net.minecraftforge.gametest.PrefixGameTestTemplate;
 
 /**
- * The performed stations on real Apotheosis tables and menus, through the real interception (the table's button, or
- * the result-slot request) and the real session manager, with reference inputs. Only the network is replaced.
+ * End-to-end hands-on station GameTests across all six 1.2.0 station families (§7.3).
+ * Operates strictly via world marks, protocol 3.3 handshakes, and batched gestures with zero station menus opened.
  */
 @GameTestHolder(ImmersiveApotheosis.MOD_ID)
 @PrefixGameTestTemplate(false)
 public final class StationGameTests {
-    private static final int RUN = 1400;
+    private static final int RUN = 1600;
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void paidRerollSurvivesRepeatedInterruption(GameTestHelper h) {
+        StationChecks.augment(h, true, true);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void simpleReforgeInterruptKeepsOriginalAndChargesOnce(GameTestHelper h) {
+        StationChecks.reforge(h, true, StationChecks.Play.FAIL);
+    }
 
     @GameTest(template = "empty", timeoutTicks = RUN)
     public static void perfectSalvageYieldsApotheosisMaximum(GameTestHelper h) {
@@ -21,33 +31,58 @@ public final class StationGameTests {
     }
 
     @GameTest(template = "empty", timeoutTicks = RUN)
-    public static void abandonedSalvageYieldsApotheosisMinimum(GameTestHelper h) {
+    public static void interruptedSalvageYieldsApotheosisMinimum(GameTestHelper h) {
         StationChecks.salvage(h, false);
     }
 
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void smallSalvageUsesShortSever(GameTestHelper h) {
+        StationChecks.shortSalvage(h);
+    }
+
     @GameTest(template = "empty", timeoutTicks = RUN)
-    public static void perfectReforgeKeepsTheRoll(GameTestHelper h) {
-        StationChecks.reforge(h, StationChecks.Play.PERFECT);
+    public static void simpleReforgePerfectSpendsExact208XpAndKeepsRoll(GameTestHelper h) {
+        StationChecks.reforge(h, true, StationChecks.Play.PERFECT);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = RUN)
+    public static void fullReforgePerfectKeepsRoll(GameTestHelper h) {
+        StationChecks.reforge(h, false, StationChecks.Play.PERFECT);
     }
 
     @GameTest(template = "empty", timeoutTicks = RUN)
     public static void partialReforgeOnlyWeakensTheRoll(GameTestHelper h) {
-        StationChecks.reforge(h, StationChecks.Play.PARTIAL);
+        StationChecks.reforge(h, false, StationChecks.Play.PARTIAL);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void failedPaidReforgeDeliversOriginalItemInTray(GameTestHelper h) {
+        StationChecks.reforge(h, false, StationChecks.Play.FAIL);
     }
 
     @GameTest(template = "empty", timeoutTicks = RUN)
-    public static void failedReforgeChargesDustAndRerolls(GameTestHelper h) {
-        StationChecks.reforge(h, StationChecks.Play.SILENT);
-    }
-
-    @GameTest(template = "empty", timeoutTicks = RUN)
-    public static void perfectCutUpgradesAndRefundsDust(GameTestHelper h) {
+    public static void perfectCutUpgradesAndRefundsHalfDust(GameTestHelper h) {
         StationChecks.cut(h, true);
     }
 
-    @GameTest(template = "empty", timeoutTicks = RUN)
+    @GameTest(template = "empty", timeoutTicks = 400)
     public static void failedCutKeepsBothGems(GameTestHelper h) {
         StationChecks.cut(h, false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = RUN)
+    public static void augmentUpgradeLevelsAffix(GameTestHelper h) {
+        StationChecks.augment(h, false, false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = RUN)
+    public static void augmentRerollReplacesAffix(GameTestHelper h) {
+        StationChecks.augment(h, true, false);
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 400)
+    public static void augmentInterruptedDeliversPaidResult(GameTestHelper h) {
+        StationChecks.augment(h, false, true);
     }
 
     @GameTest(template = "empty", timeoutTicks = RUN)
@@ -55,13 +90,13 @@ public final class StationGameTests {
         StationChecks.socket(h, true);
     }
 
-    @GameTest(template = "empty", timeoutTicks = RUN)
+    @GameTest(template = "empty", timeoutTicks = 400)
     public static void failedSettingReturnsTheGem(GameTestHelper h) {
         StationChecks.socket(h, false);
     }
 
     @GameTest(template = "empty")
-    public static void cancellingDuringTheCountInIsFree(GameTestHelper h) {
-        StationChecks.cancelIsFree(h);
+    public static void cancellingDuringArmingIsFree(GameTestHelper h) {
+        StationChecks.cancelDuringArmingIsFree(h);
     }
 }

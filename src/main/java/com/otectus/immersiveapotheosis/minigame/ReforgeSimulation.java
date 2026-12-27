@@ -4,10 +4,14 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
 
+/**
+ * Deterministic Reforging simulation (§3.1, D16 fix):
+ * Heat rate fixed at 1/112 per step regardless of assistance; good heat bracket widens around 0.70 by 0.08 * assistance;
+ * invalid mixed primary+secondary input resets abandoned charge cleanly.
+ */
 final class ReforgeSimulation extends AbstractWorkSimulation {
-    private static final int TRACE_SAMPLES = 180;
-    static final double HEAT_LOW = 0.62;
-    static final double HEAT_HIGH = 0.78;
+    private static final int TRACE_SAMPLES = 120;
+    static final double HEAT_CENTER = 0.70;
     static final double FORCE_TOLERANCE = 0.08;
 
     private static final class MutableAnchor {
@@ -26,6 +30,8 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
 
     private final List<MutableAnchor> anchors = new ArrayList<>();
     private final List<WorkPoint> sealPath;
+    private final double heatLow;
+    private final double heatHigh;
     private int active;
     private double hammerCharge;
     private boolean charging;
@@ -35,6 +41,8 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
 
     ReforgeSimulation(WorkDefinition definition) {
         super(definition);
+        this.heatLow = Math.max(0.50, HEAT_CENTER - 0.08 * definition.assistance());
+        this.heatHigh = Math.min(0.95, HEAT_CENTER + 0.08 * definition.assistance());
         Random random = new Random(definition.seed() ^ 0xAEF04E6A7B1D3911L ^ ((long) definition.tier() << 42));
         int count = 3 + definition.tier() * 3 / 5;
         int offset = random.nextInt(360);
@@ -50,6 +58,14 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
 
     @Override
     protected void advance(WorkInput input, boolean travelled) {
+        if (input.primary() && input.secondary()) {
+            // Mutually exclusive stages: reset abandoned charge cleanly and harm lightly.
+            charging = false;
+            hammerCharge = 0.0;
+            traceDwell = 0;
+            harm(0.002);
+            return;
+        }
         if (stage == WorkStage.HEAT_BINDINGS) heat(input, travelled);
         else if (stage == WorkStage.STRIKE_ANCHORS) strike(input, travelled);
         else trace(input, travelled);
@@ -61,15 +77,15 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
             if (i != active) anchors.get(i).heat = Math.max(0.0, anchors.get(i).heat - 0.00020);
         }
         if (input.secondary() && travelled && distance(cursor, a.point) <= tolerance(145)) {
-            a.heat += 1.0 / 112.0 / definition.assistance();
-            if (a.heat > HEAT_HIGH) harm((a.heat - HEAT_HIGH) * 0.006);
+            a.heat += 1.0 / 85.0;
+            if (a.heat > heatHigh) harm((a.heat - heatHigh) * 0.006);
         } else if (input.secondary()) {
             harm(0.0015);
         } else {
             a.heat = Math.max(0.0, a.heat - 0.004);
-            if (previous.secondary() && a.heat >= 0.50) {
+            if (previous.secondary() && !previous.primary() && a.heat >= 0.50) {
                 a.heatLocked = true;
-                if (a.heat < HEAT_LOW || a.heat > HEAT_HIGH) harm(Math.abs(a.heat - 0.70) * 0.08);
+                if (a.heat < heatLow || a.heat > heatHigh) harm(Math.abs(a.heat - HEAT_CENTER) * 0.08);
                 active++;
                 if (active >= anchors.size()) {
                     active = 0;
@@ -82,9 +98,11 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
     private void strike(WorkInput input, boolean travelled) {
         MutableAnchor a = anchors.get(active);
         if (input.secondary()) {
+            charging = false;
+            hammerCharge = 0.0;
             if (travelled && distance(cursor, a.point) <= tolerance(145)) {
-                a.heat += 1.0 / 112.0 / definition.assistance();
-                if (a.heat > HEAT_HIGH) harm((a.heat - HEAT_HIGH) * 0.006);
+                a.heat += 1.0 / 85.0;
+                if (a.heat > heatHigh) harm((a.heat - heatHigh) * 0.006);
             }
             return;
         }
@@ -97,7 +115,7 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
                     charging = false;
                     hammerCharge = 0;
                 } else {
-                    hammerCharge += 1.0 / 125.0;
+                    hammerCharge += 1.0 / 95.0;
                     if (hammerCharge > 1.05) harm(0.003);
                 }
             }
@@ -105,7 +123,7 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
             charging = false;
             if (hammerCharge >= 0.35) {
                 double forceAccuracy = clamp01(1.0 - Math.abs(hammerCharge - a.targetForce) / 0.55);
-                double heatAccuracy = clamp01(1.0 - Math.abs(a.heat - 0.70) / 0.50);
+                double heatAccuracy = clamp01(1.0 - Math.abs(a.heat - HEAT_CENTER) / 0.50);
                 a.alignment = 0.8 * forceAccuracy + 0.2 * heatAccuracy;
                 a.struck = true;
                 if (hammerCharge > a.targetForce + 0.15) harm((hammerCharge - a.targetForce - 0.15) * 0.15);
@@ -137,7 +155,7 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
 
     private double finalScore() {
         double alignment = anchors.stream().mapToDouble(a -> a.alignment).average().orElse(0);
-        double heatQuality = anchors.stream().mapToDouble(a -> clamp01(1.0 - Math.abs(a.heat - 0.70) / 0.70)).average().orElse(0);
+        double heatQuality = anchors.stream().mapToDouble(a -> clamp01(1.0 - Math.abs(a.heat - HEAT_CENTER) / HEAT_CENTER)).average().orElse(0);
         double quality = clamp01(0.68 * alignment + 0.22 + 0.10 * heatQuality - 0.72 * damage);
         return quality >= 0.95 && damage == 0.0 ? 100.0 : 100.0 * quality;
     }
@@ -168,8 +186,8 @@ final class ReforgeSimulation extends AbstractWorkSimulation {
                 : "performance.immersive_apotheosis.guide.failed";
         double activeHeat = anchors.get(Math.min(active, anchors.size() - 1)).heat;
         return new ReforgeState(Station.REFORGING, elapsed, shown, guide, completion(), damage, cursor,
-                activeHeat, HEAT_LOW, HEAT_HIGH, FORCE_TOLERANCE, hammerCharge, traceSample / (double) sealPath.size(),
-                Math.min(active, anchors.size() - 1), view, sealPath);
+                activeHeat, heatLow, heatHigh, FORCE_TOLERANCE * definition.assistance(), hammerCharge,
+                traceSample / (double) sealPath.size(), Math.min(active, anchors.size() - 1), view, sealPath);
     }
 
     private List<WorkPoint> generateSealPath() {

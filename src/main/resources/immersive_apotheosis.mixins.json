@@ -6,14 +6,34 @@
   "refmap": "immersive_apotheosis.refmap.json",
   "mixins": [
     "ApothicCuriosMixin",
-    "ContainerClickMixin",
-    "GemCuttingMenuMixin",
-    "ItemCombinerMenuMixin",
-    "ReforgingMenuInvoker",
-    "ReforgingMenuMixin",
+    "AugmentInventoryAccessor",
+    "BlockEntityMenuAccessor",
+    "GemBonusAccessor",
+    "GemCuttingHostMixin",
+    "JewelryModifierMixin",
+    "NativeItemCapabilityMixin",
+    "NativeMenuGuardMixin",
+    "ReforgeInventoryAccessor",
+    "ReforgeResultGuardMixin",
+    "SalvageInventoryAccessor",
+    "SalvageOutputsAccessor",
     "SalvagingMenuInvoker",
-    "SalvagingMenuMixin",
-    "SmithingMenuAccessor"
+    "SmithingHostMixin",
+    "SmithingMenuAccessor",
+    "SmithingQuickMoveMixin",
+    "SmithingResultMixin",
+    "StationPickBlockMixin",
+    "StationRemovalMixin"
+  ],
+  "client": [
+    "client.AugmentRenderMixin",
+    "client.DiegesisSmithingMixin",
+    "client.ReforgeIdleMixin",
+    "client.ReforgeRenderMixin",
+    "client.StationCameraMixin",
+    "client.StationEscapeMixin",
+    "client.StationMessageMixin",
+    "client.StationMouseMixin"
   ],
   "injectors": {
     "defaultRequire": 1

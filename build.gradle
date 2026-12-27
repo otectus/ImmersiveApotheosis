@@ -19,16 +19,24 @@ mixin {
 }
 
 sourceSets {
-    gameTest {
+    testSupport {
         compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
         runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
     }
-    // Test-only agent mod (immersive_apotheosis_smoketest): a fresh flat world, Apotheosis's tables opened through
-    // their blocks, performances started through the real button and slot paths and played with key events, server
-    // state checked, screenshots saved, smoketest-result.json written, then quit. Used by runClient -PsmokeTest.
+    test {
+        compileClasspath += sourceSets.testSupport.output
+        runtimeClasspath += sourceSets.testSupport.output
+    }
+    gameTest {
+        compileClasspath += sourceSets.main.output + sourceSets.testSupport.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.testSupport.output + sourceSets.main.runtimeClasspath
+    }
+    // Test-only agent mod (immersive_apotheosis_smoketest): a fresh flat world, hands-on stations operated
+    // through real world rays, use events, and key events, server state checked, screenshots saved,
+    // smoketest-result.json written, then quit. Used by runClient -PsmokeTest.
     smokeTest {
-        compileClasspath += sourceSets.main.output + sourceSets.main.compileClasspath
-        runtimeClasspath += sourceSets.main.output + sourceSets.main.runtimeClasspath
+        compileClasspath += sourceSets.main.output + sourceSets.testSupport.output + sourceSets.main.compileClasspath
+        runtimeClasspath += sourceSets.main.output + sourceSets.testSupport.output + sourceSets.main.runtimeClasspath
     }
 }
 
@@ -45,15 +53,30 @@ minecraft {
             mods { immersive_apotheosis { source sourceSets.main } }
         }
         client {
-            if (project.hasProperty('smokeTest')) {
+            if (project.hasProperty('showcase')) {
+                args '--width', '1280', '--height', '720'
+                property 'immersive_apotheosis.showcase', 'true'
+                property 'immersive_apotheosis.showcase.output', file('run/showcase').absolutePath
+            }
+            if (project.hasProperty('smokeTest') || project.hasProperty('showcase')) {
                 property 'immersive_apotheosis.smoketest.output', file('run/smoketest').absolutePath
-                mods { immersive_apotheosis_smoketest { source sourceSets.smokeTest } }
+                mods {
+                    immersive_apotheosis_smoketest {
+                        source sourceSets.smokeTest
+                        source sourceSets.testSupport
+                    }
+                }
             }
         }
         server { args '--nogui' }
         gameTestServer {
             workingDirectory project.file('run-gametest')
-            mods { immersive_apotheosis { source sourceSets.gameTest } }
+            mods {
+                immersive_apotheosis {
+                    source sourceSets.gameTest
+                    source sourceSets.testSupport
+                }
+            }
         }
     }
 }
@@ -65,6 +88,18 @@ repositories {
         content { includeGroup 'maven.modrinth' }
     }
     maven { url = 'https://maven.theillusivec4.top/' }
+    maven {
+        url = 'https://maven.blamejared.com/'
+        content { includeGroup 'mezz.jei' }
+    }
+    maven {
+        url = 'https://www.cursemaven.com'
+        content { includeGroup 'curse.maven' }
+    }
+}
+
+def localJarOverride = { String propName ->
+    project.hasProperty(propName) ? files(project.property(propName).toString()) : null
 }
 
 dependencies {
@@ -72,22 +107,39 @@ dependencies {
     annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 
     // Apotheosis is the reason this mod exists: always on the dev runtime.
-    implementation fg.deobf("maven.modrinth:apotheosis:${apotheosis_modrinth_id}")
-    implementation fg.deobf("maven.modrinth:placebo:${placebo_modrinth_id}")
+    def apothOverride = localJarOverride('apotheosisJar')
+    implementation apothOverride != null ? fg.deobf(apothOverride) : fg.deobf("maven.modrinth:apotheosis:${apotheosis_modrinth_id}")
+    def placeboOverride = localJarOverride('placeboJar')
+    implementation placeboOverride != null ? fg.deobf(placeboOverride) : fg.deobf("maven.modrinth:placebo:${placebo_modrinth_id}")
     implementation fg.deobf("maven.modrinth:apothic-attributes:${apothic_attributes_modrinth_id}")
     runtimeOnly fg.deobf("maven.modrinth:patchouli:${patchouli_modrinth_id}")
 
     // Sister mods (bridge/<mod>, reached only after a ModList check). -PnoSmithing etc. test each absence.
     for (def sister : ['smithing', 'tanning', 'jewelry', 'enchanting']) {
-        def coordinate = "local:immersive-${sister}:${project.property("immersive_${sister}_version")}"
-        compileOnly fg.deobf(coordinate)
-        if (!project.hasProperty("no${sister.capitalize()}")) runtimeOnly fg.deobf(coordinate)
+        def override = localJarOverride("${sister}Jar")
+        def dep = override != null ? fg.deobf(override) : fg.deobf("local:immersive-${sister}:${project.property("immersive_${sister}_version")}")
+        compileOnly dep
+        if (!project.hasProperty("no${sister.capitalize()}")) runtimeOnly dep
     }
     // Jewelry's equipment slots; Jewelry falls back to built-in slots without it. The API is for the GameTests only.
     compileOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}:api")
     if (!project.hasProperty('noCurios')) runtimeOnly fg.deobf("top.theillusivec4.curios:curios-forge:${curios_version}")
     // ApothicCurios only for -PapothicCurios runs (the exclusion mixin targets it by name; no compile dependency).
-    if (project.hasProperty('apothicCurios')) runtimeOnly fg.deobf("local:apothic-curios:${apothic_curios_version}")
+    if (project.hasProperty('apothicCurios')) {
+        def acOverride = localJarOverride('apothicCuriosJar')
+        runtimeOnly acOverride != null ? fg.deobf(acOverride) : fg.deobf("local:apothic-curios:${apothic_curios_version}")
+    }
+
+    // Optional client discovery plugins (isolated under client/compat/jei and client/compat/jade).
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-common-api:${jei_version}")
+    compileOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge-api:${jei_version}")
+    if (project.hasProperty('withJei')) {
+        runtimeOnly fg.deobf("mezz.jei:jei-${minecraft_version}-forge:${jei_version}")
+    }
+    compileOnly fg.deobf("curse.maven:jade-324717:${jade_curse_id}")
+    if (project.hasProperty('withJade')) {
+        runtimeOnly fg.deobf("curse.maven:jade-324717:${jade_curse_id}")
+    }
 
     testImplementation "org.junit.jupiter:junit-jupiter:${junit_version}"
     testRuntimeOnly "org.junit.platform:junit-platform-launcher:${junit_platform_version}"
@@ -120,6 +172,7 @@ tasks.withType(JavaCompile).configureEach {
 tasks.register('smokeTestJar', Jar) {
     archiveClassifier = 'smoketest'
     from sourceSets.smokeTest.output
+    from sourceSets.testSupport.output
     exclude "${mod_id}.refmap.json"
     manifest.attributes('Implementation-Title': 'immersive_apotheosis_smoketest', 'Implementation-Version': mod_version)
 }
@@ -138,3 +191,100 @@ tasks.named('jar', Jar).configure {
                         'MixinConfigs': "${mod_id}.mixins.json")
     finalizedBy 'reobfJar'
 }
+
+// Build-time signature & artifact identity verification for §§1 and 4 audited hooks.
+tasks.register('verifySignatures') {
+    group = 'verification'
+    description = 'Verifies audited Apotheosis, Placebo, optional sister mod, JEI and Jade signatures and records artifact identities.'
+    def reportFile = layout.buildDirectory.file('reports/dependency-signatures.json')
+    outputs.file(reportFile)
+    doLast {
+        def classpathFiles = configurations.compileClasspath.resolve()
+        def urls = classpathFiles.collect { it.toURI().toURL() } as URL[]
+        def artifacts = [:]
+        def sha = { File f, String algo ->
+            def md = java.security.MessageDigest.getInstance(algo)
+            f.withInputStream { is ->
+                byte[] buf = new byte[8192]
+                int r
+                while ((r = is.read(buf)) != -1) md.update(buf, 0, r)
+            }
+            md.digest().collect { String.format('%02x', it) }.join('')
+        }
+        def interesting = ['apotheosis', 'placebo', 'apothic', 'immersive-', 'jei-', 'jade-', 'curios']
+        for (File f : classpathFiles.sort { it.name }) {
+            if (f.file && interesting.any { f.name.toLowerCase(Locale.ROOT).contains(it) }) {
+                artifacts[f.name] = [
+                    path: f.absolutePath,
+                    size: f.length(),
+                    sha1: sha(f, 'SHA-1'),
+                    sha256: sha(f, 'SHA-256')
+                ]
+            }
+        }
+        def checks = [
+            'dev.shadowsoffire.apotheosis.Apotheosis': ['field:enableAdventure'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingTableTile': ['field:inv', 'method:getCapability', 'method:clientTick'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu': ['field:REFORGE_SEED', 'method:slotsChanged', 'method:getMatCost', 'method:getSigilCost', 'method:getLevelCost'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.reforging.ReforgingMenu$ReforgingResultSlot': ['method:mayPickup', 'method:onTake'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingTableTile': ['field:output', 'method:getCapability'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingMenu': ['method:clickMenuButton', 'method:giveItem', 'method:findMatch', 'method:getSalvageCounts', 'method:getSalvageCount'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.salvaging.SalvagingRecipe': ['field:outputs', 'method:getOutputs', 'method:getInput'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingTableTile': ['field:inv', 'method:getCapability'],
+            'dev.shadowsoffire.apotheosis.adventure.affix.augmenting.AugmentingMenu': ['method:clickMenuButton', 'method:computeItemAffixes', 'method:computeAlternatives', 'method:getMainItem', 'method:getSigils'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingBlock': ['method:use'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.gem.cutting.GemCuttingMenu': ['field:RECIPES', 'method:clickMenuButton', 'method:isValidMainGem', 'method:getDustCost'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.gem.Gem': ['field:bonusMap', 'method:canApplyTo', 'method:getBonuses'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.AddSocketsRecipe': ['method:getInput', 'method:getMaxSockets'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.WithdrawalRecipe': ['method:onCraft'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.UnnamingRecipe': ['method:assemble'],
+            'dev.shadowsoffire.apotheosis.adventure.socket.SocketingRecipe': ['method:assemble'],
+            'dev.shadowsoffire.apotheosis.adventure.AdventureEvents': ['method:affixModifiers'],
+            'dev.shadowsoffire.placebo.menu.BlockEntityMenu': ['field:pos', 'field:tile'],
+            'dev.shadowsoffire.placebo.cap.InternalItemHandler': ['method:insertItemInternal', 'method:extractItemInternal'],
+            'dev.shadowsoffire.placebo.util.EnchantmentUtils': ['method:chargeExperience'],
+            'com.otectus.immersivesmithing.api.ImmersiveSmithingAPI': ['method:registerMeltVeto'],
+            'com.otectus.immersivetanning.api.ImmersiveTanningAPI': ['method:leatherwork', 'method:playerMade'],
+            'com.otectus.immersivejewelry.api.ImmersiveJewelryAPI': ['method:registerEffectContributor'],
+            'mezz.jei.api.IModPlugin': ['method:registerCategories', 'method:registerRecipes', 'method:registerRecipeCatalysts'],
+            'snownee.jade.api.IWailaPlugin': ['method:registerClient']
+        ]
+        def results = [:]
+        def missing = []
+        new URLClassLoader(urls, this.class.classLoader).withCloseable { loader ->
+            checks.each { clsName, members ->
+                try {
+                    def cls = Class.forName(clsName, false, loader)
+                    def fieldNames = cls.declaredFields.collect { it.name } as Set
+                    def methodNames = cls.declaredMethods.collect { it.name } as Set
+                    def ok = true
+                    def absent = []
+                    for (String m : members) {
+                        def parts = m.split(':', 2)
+                        if (parts[0] == 'field' && !fieldNames.contains(parts[1])) { ok = false; absent << m }
+                        if (parts[0] == 'method' && !methodNames.contains(parts[1])) { ok = false; absent << m }
+                    }
+                    results[clsName] = ok ? 'OK' : "MISSING:${absent.join(',')}"
+                    if (!ok) missing << "${clsName} -> ${absent}"
+                } catch (Throwable t) {
+                    results[clsName] = "LOAD_ERROR:${t.class.simpleName}:${t.message}"
+                    missing << "${clsName} (${t.class.simpleName}: ${t.message})"
+                }
+            }
+        }
+        def outFile = reportFile.get().asFile
+        outFile.parentFile.mkdirs()
+        outFile.text = groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson([
+            modVersion: mod_version,
+            apotheosisRange: apotheosis_version_range,
+            artifacts: artifacts,
+            signatures: results
+        ])) + '\n'
+        if (!missing.isEmpty()) {
+            throw new GradleException("Dependency signature verification failed:\n  " + missing.join('\n  '))
+        }
+        logger.lifecycle("verifySignatures: all ${checks.size()} audited dependency contracts verified (${artifacts.size()} artifacts recorded)")
+    }
+}
+
+tasks.named('check').configure { dependsOn('verifySignatures') }

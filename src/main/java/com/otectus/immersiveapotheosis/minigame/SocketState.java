@@ -6,7 +6,7 @@ public record SocketState(Station station, int elapsedSteps, WorkStage stage, St
                           double progress, double damage, WorkPoint cursor, WorkPoint seat,
                           WorkPoint gemCenter, int gemRotation, int targetRotation, double seating,
                           double tiltX, double tiltY, double pressureLow, double pressureHigh,
-                          int activeProng, List<Prong> prongs) implements WorkState {
+                          int activeProng, List<Prong> prongs, boolean withdraw) implements WorkState {
     public SocketState { prongs = List.copyOf(prongs); }
 
     public record Prong(int index, WorkPoint hinge, WorkPoint target, double bend, double pressure) {}

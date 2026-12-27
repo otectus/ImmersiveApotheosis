@@ -8,7 +8,7 @@ version="${mod_version}"
 displayName="${mod_name}"
 authors="${mod_authors}"
 description='''
-The Immersive family's home for Apotheosis. Master craftsmanship earns sockets, Immersive Smithing, Tanning and Jewelry work together with affixes and gems, and Apotheosis's reforging, salvaging, socketing and gem cutting become performed crafts. Apotheosis still decides what is rolled; your skill decides how well it lands.
+The Immersive family's home for Apotheosis. Master craftsmanship earns sockets, Immersive Smithing, Tanning and Jewelry work together with affixes and gems, and Apotheosis's reforging, salvaging, gem cutting, augmenting, socketing and sigil stations become hands-on in-world crafts. Apotheosis still decides what is rolled; your skill decides how well it lands.
 '''
 
 [[dependencies.${mod_id}]]
@@ -59,3 +59,24 @@ The Immersive family's home for Apotheosis. Master craftsmanship earns sockets, 
     versionRange="[1.0,)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="immersive_enchanting"
+    mandatory=false
+    versionRange="[1.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.${mod_id}]]
+    modId="jei"
+    mandatory=false
+    versionRange="[15,)"
+    ordering="AFTER"
+    side="CLIENT"
+
+[[dependencies.${mod_id}]]
+    modId="jade"
+    mandatory=false
+    versionRange="[11,)"
+    ordering="AFTER"
+    side="CLIENT"

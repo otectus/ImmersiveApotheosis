@@ -1,6 +1,7 @@
 package com.otectus.immersiveapotheosis.category;
 
 import com.otectus.immersiveapotheosis.ImmersiveApotheosis;
+import com.otectus.immersiveapotheosis.bridge.BridgeBootstrap;
 import com.otectus.immersiveapotheosis.config.ServerConfig;
 import dev.shadowsoffire.apotheosis.adventure.loot.LootCategory;
 import net.minecraft.resources.ResourceLocation;
@@ -19,10 +20,9 @@ import java.util.Map;
  * Apotheosis loot categories for Immersive Jewelry's four forms ({@code immersive_apotheosis:ring} and so on), so
  * jewelry reforges, sockets and salvages like gear and affix and gem data can target it.
  *
- * <p>They are registered at common setup, before any affix or gem data loads, and always (a category that matches
- * nothing is harmless, while data naming a missing category would drop that data). The predicates match only
- * Immersive Jewelry's items and follow the config live. Slots are {@code LEGS}, ApothicCurios's convention for
- * accessories: vanilla never equips jewelry there, and {@link JewelryRules} hides the resulting modifiers.
+ * <p>Registered at common setup before affix/gem data loads even when Immersive Jewelry is absent, while predicates
+ * match only enabled, resolved, active forms (§4.1). Proxy slot is {@code LEGS}, scoped exclusively via
+ * {@code JewelryModifierMixin} so unrelated mods' LEGS modifiers remain untouched.
  */
 public final class JewelryCategories {
     public enum Form {
@@ -45,15 +45,18 @@ public final class JewelryCategories {
         @Nullable
         public Item item() {
             if (!resolved) {
-                ResourceLocation key = new ResourceLocation("immersive_jewelry", id);
-                item = ForgeRegistries.ITEMS.containsKey(key) ? ForgeRegistries.ITEMS.getValue(key) : null;
+                ResourceLocation key = ResourceLocation.tryParse("immersive_jewelry:" + id);
+                item = (key != null && ForgeRegistries.ITEMS.containsKey(key)) ? ForgeRegistries.ITEMS.getValue(key) : null;
                 resolved = true;
             }
             return item;
         }
 
         public boolean enabled() {
-            return ServerConfig.get(ServerConfig.JEWELRY_ENABLED) && ServerConfig.get(enabled);
+            return ImmersiveApotheosis.adventureEnabled()
+                    && BridgeBootstrap.status().get("immersive_jewelry") != BridgeBootstrap.Status.FAILED
+                    && ServerConfig.get(ServerConfig.JEWELRY_ENABLED)
+                    && ServerConfig.get(enabled);
         }
     }
 

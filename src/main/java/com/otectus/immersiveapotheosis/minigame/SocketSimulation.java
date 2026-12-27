@@ -35,11 +35,18 @@ final class SocketSimulation extends AbstractWorkSimulation {
     private final int[] bendOrder;
     private final double pressureLow;
     private final double pressureHigh;
+    private final boolean withdraw;
+    private boolean touched;
     private int orderIndex;
     private WorkStage stage = WorkStage.POSITION_GEM;
 
     SocketSimulation(WorkDefinition definition) {
+        this(definition, false);
+    }
+
+    SocketSimulation(WorkDefinition definition, boolean withdraw) {
         super(definition);
+        this.withdraw = withdraw;
         Random random = new Random(definition.seed() ^ 0x50C7E7A6C45D2121L ^ ((long) definition.tier() << 44));
         gemCenter = new WorkPoint(650 + random.nextInt(350), 2700 + random.nextInt(500));
         gemRotation = random.nextInt(360);
@@ -48,11 +55,13 @@ final class SocketSimulation extends AbstractWorkSimulation {
         pressureLow = PRESSURE_CENTER - 0.08 * definition.assistance();
         pressureHigh = PRESSURE_CENTER + 0.08 * definition.assistance();
         bendOrder = count == 4 ? new int[]{0, 2, 1, 3} : new int[]{0, 3, 1, 4, 2, 5};
+        double hingeRadius = withdraw ? 330.0 : 650.0;
+        double targetRadius = withdraw ? 650.0 : 330.0;
         for (int i = 0; i < count; i++) {
             double angle = Math.PI * 2.0 * i / count;
-            WorkPoint hinge = point(seat, angle, 650);
-            WorkPoint target = point(seat, angle, 330);
-            prongs.add(new MutableProng(hinge, target, 190 + random.nextInt(41)));
+            WorkPoint hinge = point(seat, angle, hingeRadius);
+            WorkPoint target = point(seat, angle, targetRadius);
+            prongs.add(new MutableProng(hinge, target, 95 + random.nextInt(25)));
         }
     }
 
@@ -65,7 +74,10 @@ final class SocketSimulation extends AbstractWorkSimulation {
     private void position(WorkInput input, boolean travelled) {
         if (input.primary()) {
             rotating = false;
-            if (!gemGrabbed && !previous.primary() && distance(cursor, gemCenter) <= tolerance(320)) gemGrabbed = true;
+            if (!gemGrabbed && !previous.primary() && distance(cursor, gemCenter) <= tolerance(320)) {
+                gemGrabbed = true;
+                touched = true;
+            }
             if (gemGrabbed) {
                 if (travelled) gemCenter = cursor;
                 else { harm(0.012); gemGrabbed = false; }
@@ -79,6 +91,7 @@ final class SocketSimulation extends AbstractWorkSimulation {
             double a = Math.toDegrees(StrictMath.atan2(input.y() - gemCenter.y(), input.x() - gemCenter.x()));
             if (!rotating || !previous.secondary()) {
                 rotating = true;
+                touched = true;
                 lastRotateAngle = a;
             } else if (travelled) {
                 gemRotation = normalizeDegrees(gemRotation + angleDifference(a, lastRotateAngle));
@@ -91,7 +104,8 @@ final class SocketSimulation extends AbstractWorkSimulation {
         boolean centered = distance(gemCenter, seat) <= tolerance(85);
         boolean aligned = Math.abs(angleDifference(gemRotation, targetRotation)) <= tolerance(5.0);
         if (centered && aligned && input.primary() && distance(cursor, seat) <= tolerance(120)) {
-            seating = Math.min(1.0, seating + 1.0 / 120.0);
+            touched = true;
+            seating = Math.min(1.0, seating + 1.0 / 80.0);
         } else if (!centered || !aligned) {
             seating = Math.max(0.0, seating - 1.0 / 80.0);
         }
@@ -104,7 +118,10 @@ final class SocketSimulation extends AbstractWorkSimulation {
     private void bend(WorkInput input, boolean travelled) {
         MutableProng p = prongs.get(bendOrder[orderIndex]);
         if (input.primary()) {
-            if (!p.grabbed && !previous.primary() && distance(cursor, p.hinge) <= tolerance(125)) p.grabbed = true;
+            if (!p.grabbed && !previous.primary() && distance(cursor, p.hinge) <= tolerance(125)) {
+                p.grabbed = true;
+                touched = true;
+            }
             if (!p.grabbed) return;
             if (!travelled) {
                 harm(0.015);
@@ -114,7 +131,7 @@ final class SocketSimulation extends AbstractWorkSimulation {
                 p.bend = Math.max(p.bend, Math.min(1.0, p.pressure));
                 updateTilt();
                 if (p.pressure > pressureHigh + 0.06) harm(0.004);
-            } else if (distance(cursor, p.hinge) > tolerance(470)) {
+            } else if (distance(cursor, p.hinge) > 320.0 + tolerance(150)) {
                 harm(0.004);
             }
         } else if (p.grabbed) {
@@ -145,6 +162,7 @@ final class SocketSimulation extends AbstractWorkSimulation {
     }
 
     private double completion() {
+        if (!touched) return 0.0;
         if (stage == WorkStage.POSITION_GEM) {
             double centered = 1.0 - Math.min(1.0, distance(gemCenter, seat) / 1600.0);
             double aligned = 1.0 - Math.min(1.0, Math.abs(angleDifference(gemRotation, targetRotation)) / 180.0);
@@ -153,7 +171,7 @@ final class SocketSimulation extends AbstractWorkSimulation {
         return 0.4 + 0.6 * prongs.stream().mapToDouble(p -> p.bend).sum() / prongs.size();
     }
 
-    @Override protected double timeoutScore() { return 25.0 * completion() * (1.0 - damage); }
+    @Override protected double timeoutScore() { return touched ? 25.0 * completion() * (1.0 - damage) : 0.0; }
 
     @Override
     public WorkState state() {
@@ -169,7 +187,7 @@ final class SocketSimulation extends AbstractWorkSimulation {
                 : "performance.immersive_apotheosis.guide.failed";
         return new SocketState(Station.SOCKETING, elapsed, shown, guide, completion(), damage, cursor, seat,
                 gemCenter, (int) Math.round(normalizeDegrees(gemRotation)), targetRotation, seating, tiltX, tiltY,
-                pressureLow, pressureHigh, bendOrder[Math.min(orderIndex, bendOrder.length - 1)], view);
+                pressureLow, pressureHigh, bendOrder[Math.min(orderIndex, bendOrder.length - 1)], view, withdraw);
     }
 
     private static double normalizeDegrees(double angle) {

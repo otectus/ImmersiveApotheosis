@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Random;
 
 final class SalvageSimulation extends AbstractWorkSimulation {
-    private static final int SEAM_SAMPLES = 60;
+    private static final int SEAM_SAMPLES = 40;
 
     private static final class Part {
         final WorkPoint center;
@@ -63,7 +63,7 @@ final class SalvageSimulation extends AbstractWorkSimulation {
             if (!travelled) {
                 harm(0.008);
             } else if (distance(cursor, next) <= tolerance(105)) {
-                int dwell = definition.tier() == 5 ? 4 : 5;
+                int dwell = definition.tier() >= 4 ? 2 : 3;
                 if (++p.seamDwell >= dwell) {
                     p.seamDwell = 0;
                     p.seamSample++;

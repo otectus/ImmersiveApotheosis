@@ -13,10 +13,14 @@ mod is present.
 import argparse
 import collections
 import glob
+import hashlib
 import json
 import pathlib
 import sys
 import zipfile
+
+PINNED_APOTHEOSIS_ID = 'tT3CLYvK'
+PINNED_APOTHEOSIS_SHA1 = 'e508c4724a24f0c80836818fcdd3df6424b1fc40'
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 RES = ROOT / 'src/main/resources'
@@ -72,12 +76,23 @@ AUTHORED = {
 }
 
 
+def sha1_of(path):
+    h = hashlib.sha1()
+    with open(path, 'rb') as f:
+        for chunk in iter(lambda: f.read(65536), b''):
+            h.update(chunk)
+    return h.hexdigest()
+
+
 def default_jar():
+    pinned = glob.glob(str(pathlib.Path.home() / f'.gradle/caches/modules-2/files-2.1/maven.modrinth/apotheosis/{PINNED_APOTHEOSIS_ID}/*/apotheosis-{PINNED_APOTHEOSIS_ID}.jar'))
+    if pinned:
+        return pinned[0]
     found = glob.glob(str(pathlib.Path.home() / '.gradle/caches/modules-2/files-2.1/maven.modrinth/apotheosis/*/*/apotheosis-*.jar'))
     found = [f for f in found if 'sources' not in f]
     if not found:
         sys.exit('No Apotheosis jar in the Gradle cache; build once or pass --jar')
-    return found[0]
+    return sorted(found)[0]
 
 
 def dump(obj):
@@ -132,8 +147,13 @@ def main():
     mode.add_argument('--write', action='store_true')
     mode.add_argument('--check', action='store_true')
     parser.add_argument('--jar')
+    parser.add_argument('--allow-unpinned', action='store_true')
     args = parser.parse_args()
-    files, lang = build(args.jar or default_jar())
+    jar_path = args.jar or default_jar()
+    actual_sha1 = sha1_of(jar_path)
+    if not args.allow_unpinned and actual_sha1 != PINNED_APOTHEOSIS_SHA1:
+        sys.exit(f'Apotheosis jar SHA-1 mismatch: {jar_path} has {actual_sha1}, expected pinned {PINNED_APOTHEOSIS_SHA1} (pass --allow-unpinned to override)')
+    files, lang = build(jar_path)
     print('coverage (stats/abilities per rarity):')
     if not coverage(files):
         sys.exit('a form lacks three stat affixes at some rarity')

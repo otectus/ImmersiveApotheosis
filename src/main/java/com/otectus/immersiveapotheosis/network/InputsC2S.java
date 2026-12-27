@@ -1,11 +1,11 @@
 package com.otectus.immersiveapotheosis.network;
 
-import com.otectus.immersiveapotheosis.minigame.WorkInput;
 import com.otectus.immersiveapotheosis.minigame.WorkDefinition;
+import com.otectus.immersiveapotheosis.minigame.WorkInput;
 import com.otectus.immersiveapotheosis.session.InputSequence;
-import com.otectus.immersiveapotheosis.session.PerformanceSessions;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.ArrayList;
@@ -14,51 +14,69 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** Contiguous 20 ms pointer/tool samples. No client-supplied result or item ever crosses this boundary. */
-public record InputsC2S(UUID session, int firstStep, List<WorkInput> frames) {
+/**
+ * ID 5 C->S: 1..10 contiguous 20 ms gesture samples (§2.5).
+ * No client score, elapsed time, hit judgment, XP, or item data ever crosses this boundary.
+ */
+public record InputsC2S(
+        StationWire.Header header,
+        UUID txId,
+        int firstStep,
+        List<WorkInput> frames
+) {
     public static final int MAX_FRAMES = InputSequence.MAX_BATCH_STEPS;
 
     public InputsC2S {
-        Objects.requireNonNull(session);
+        Objects.requireNonNull(header, "header");
+        Objects.requireNonNull(txId, "txId");
         frames = List.copyOf(frames);
         if (frames.isEmpty() || frames.size() > MAX_FRAMES || firstStep < 0
                 || firstStep > WorkDefinition.MAX_STEPS - frames.size()) {
-            throw new IllegalArgumentException("Invalid work input batch");
+            throw new IllegalArgumentException("Invalid work input batch bounds");
         }
     }
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeUUID(session);
-        buf.writeVarInt(firstStep);
-        buf.writeVarInt(frames.size());
-        for (WorkInput frame : frames) {
-            buf.writeShort(frame.x());
-            buf.writeShort(frame.y());
-            buf.writeByte(frame.actions());
+        StationWire.writeHeader(buf, header);
+        buf.writeUUID(txId);
+        StationWire.writeBoundedVarInt(buf, firstStep, WorkDefinition.MAX_STEPS - frames.size());
+        buf.writeByte(frames.size());
+        for (WorkInput f : frames) {
+            buf.writeShort(f.x());
+            buf.writeShort(f.y());
+            buf.writeByte(f.actions());
         }
     }
 
     public static InputsC2S decode(FriendlyByteBuf buf) {
-        UUID session = buf.readUUID();
-        int first = buf.readVarInt();
-        int count = buf.readVarInt();
-        if (count < 1 || count > MAX_FRAMES || first < 0 || first > WorkDefinition.MAX_STEPS - count) {
-            throw new DecoderException("Invalid work input batch bounds");
+        StationWire.checkC2SSize(buf);
+        StationWire.Header h = StationWire.readHeader(buf);
+        UUID txId = buf.readUUID();
+        int first = StationWire.readBoundedVarInt(buf, WorkDefinition.MAX_STEPS);
+        int count = buf.readUnsignedByte();
+        if (count < 1 || count > MAX_FRAMES || first > WorkDefinition.MAX_STEPS - count) {
+            throw new DecoderException("Invalid work input batch count/first: " + first + "+" + count);
         }
         List<WorkInput> frames = new ArrayList<>(count);
         try {
             for (int i = 0; i < count; i++) {
-                frames.add(new WorkInput(buf.readUnsignedShort(), buf.readUnsignedShort(), buf.readUnsignedByte()));
+                int x = buf.readUnsignedShort();
+                int y = buf.readUnsignedShort();
+                int actions = buf.readUnsignedByte();
+                frames.add(new WorkInput(x, y, actions));
             }
         } catch (IllegalArgumentException e) {
-            throw new DecoderException("Invalid work pointer or action", e);
+            throw new DecoderException("Invalid work pointer/actions", e);
         }
-        return new InputsC2S(session, first, frames);
+        StationWire.ensureFullyRead(buf);
+        return new InputsC2S(h, txId, first, frames);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        var player = ctx.get().getSender();
-        if (player != null) PerformanceSessions.receive(player, session, firstStep, frames);
+        ServerPlayer player = ctx.get().getSender();
+        if (player != null) {
+            StationWorkHandler.onInputs(player, this);
+        }
         ctx.get().setPacketHandled(true);
     }
 }

@@ -15,6 +15,9 @@ public enum Station {
 
     public static Station byOrdinal(int ordinal) {
         Station[] values = values();
-        return ordinal >= 0 && ordinal < values.length ? values[ordinal] : REFORGING;
+        if (ordinal < 0 || ordinal >= values.length) {
+            throw new IllegalArgumentException("Unknown station ordinal: " + ordinal);
+        }
+        return values[ordinal];
     }
 }

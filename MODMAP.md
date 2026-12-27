@@ -8,6 +8,7 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 | | |
 |---|---|
+| Loader | forge-1.20.1 |
 | Minecraft | 1.20.1 |
 | Forge | 47.4.23 |
 | Java | 17 |
@@ -22,24 +23,35 @@ Machine-generated map of this mod. Read this first when picking the project up.
 
 ```
 com.otectus.immersiveapotheosis                      1 file
+com.otectus.immersiveapotheosis.api                  3 files
 com.otectus.immersiveapotheosis.bridge               3 files
 com.otectus.immersiveapotheosis.bridge.jewelry       2 files
+com.otectus.immersiveapotheosis.bridge.runicskills   1 file
 com.otectus.immersiveapotheosis.bridge.smithing      1 file
 com.otectus.immersiveapotheosis.bridge.tanning       2 files
 com.otectus.immersiveapotheosis.category             5 files
-com.otectus.immersiveapotheosis.client               4 files
+com.otectus.immersiveapotheosis.client               13 files
+com.otectus.immersiveapotheosis.client.compat.jade   2 files
+com.otectus.immersiveapotheosis.client.compat.jei    3 files
+com.otectus.immersiveapotheosis.client.scene         5 files
 com.otectus.immersiveapotheosis.command              1 file
-com.otectus.immersiveapotheosis.config               1 file
-com.otectus.immersiveapotheosis.minigame             20 files
-com.otectus.immersiveapotheosis.mixin                9 files
-com.otectus.immersiveapotheosis.network              6 files
-com.otectus.immersiveapotheosis.session              4 files
-com.otectus.immersiveapotheosis.station              6 files
+com.otectus.immersiveapotheosis.config               3 files
+com.otectus.immersiveapotheosis.minigame             24 files
+com.otectus.immersiveapotheosis.mixin                20 files
+com.otectus.immersiveapotheosis.mixin.client         6 files
+com.otectus.immersiveapotheosis.network              12 files
+com.otectus.immersiveapotheosis.session              7 files
+com.otectus.immersiveapotheosis.station              19 files
+com.otectus.immersiveapotheosis.world                18 files
 ```
 
-## Registered content (0 entries)
+## Registered content (1 entries)
 
-_No DeferredRegister entries found._
+### Block entities (1)
+
+| id | field | type | declared in |
+|---|---|---|---|
+| `station` | `STATION` | `BlockEntityType<StationBlockEntity>` | src/main/java/com/otectus/immersiveapotheosis/world/StationBlockEntities.java |
 
 ## Data generation
 
@@ -65,23 +77,36 @@ Run `check_mod.py` for a full consistency check (missing models, lang keys, text
 
 <!-- MODMAP:AUTO:END — everything below is hand-maintained and preserved -->
 
+
+
 ## Current focus
 
-_What you are working on right now. One or two lines._
+Immersive Apotheosis v1.2.0 — fully hands-on, diegetic, GUI-free workstation overhaul across all six Apotheosis
+station families on protocol 3.3.
 
 ## Roadmap
 
-- [ ] …
+- [x] v1.2.0 unified hands-on in-world framework, six stations, hardened bridges, assets, discovery, and verification.
 
 ## Decisions
 
-- 1.1.0: `api/ImmersiveApotheosisAPI` is the only public surface. `IPerformanceAssistSource` multiplies the
-  configured assistance window per player at `PerformanceSessions.start` (product clamped to 0.5..2.0, the range
-  `WorkDefinition` accepts); the client receives the final window in `StartS2C`, so no protocol change.
-- Performed salvage delivers the remainder through Apotheosis's protected `SalvagingMenu#giveItem` (via
-  `SalvagingMenuInvoker`), as `salvageAll` does, so hooks on that method (Runic Skills' salvage bonus) apply to
-  performed and instant salvage alike.
+- 1.2.0: Protocol bumped to `3.3` (`WorkDefinition.VERSION = 3`, 9 bounded wire packets in `ModNetwork`). All six
+  stations (`simple_reforging`, `reforging`, `salvaging`, `gem_cutting`, `augmenting`, `socketing`/sigils) operate
+  directly in-world with zero station GUIs via `StationRouter` + `StationController` + `StationWorkHandler`.
+- 1.2.0: Persistent station state lives under `ForgeData["immersive_apotheosis:station"]` (schema v1). Reforging,
+  Salvaging, and Augmenting reuse native Apotheosis block entities; Gem Cutting and Smithing Tables use retrofitted
+  `StationBlockEntity` (`GemCuttingHostMixin` / `SmithingHostMixin` implementing `EntityBlock` directly so `reobfJar`
+  emits `m_142194_`).
+- 1.2.0: `api/IStationAssistSource` + `station_assist_source` IMC cover all six station kinds (including
+  `immersive_apotheosis:augmenting`) while preserving legacy `IPerformanceAssistSource` binary compatibility.
+- 1.2.0: Typed mixins (`GemBonusAccessor`, `SalvageOutputsAccessor`, `JewelryModifierMixin`) replace reflection,
+  recipe replacement, and blanket LEGS modifier clearing; Runic Skills actor scoping is capability-probed in
+  `bridge/runicskills/RunicSkillsBridge`.
+- 1.2.0: `WorkAutoplay` and `WorldGestureDriver` live strictly in `src/testSupport` and are excluded from the
+  production jar.
+- 1.1.0: `api/ImmersiveApotheosisAPI` is the only public surface; performed salvage overflow routes via
+  `SalvagingMenu#giveItem` (`SalvagingMenuInvoker`) so Runic Skills hooks apply to both hands-on and native salvage.
 
 ## Known issues
 
-_Bugs you know about but have not fixed, with the symptom and any lead._
+_None blocking release._

@@ -9,4 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 public interface SmithingMenuAccessor {
     @Accessor("selectedRecipe")
     SmithingRecipe immersiveapotheosis$selectedRecipe();
+
+    @Accessor("selectedRecipe")
+    void immersiveapotheosis$setSelectedRecipe(SmithingRecipe recipe);
 }

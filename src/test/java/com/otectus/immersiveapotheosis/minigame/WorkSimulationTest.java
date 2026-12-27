@@ -1,5 +1,7 @@
 package com.otectus.immersiveapotheosis.minigame;
 
+import com.otectus.immersiveapotheosis.testsupport.WorkAutoplay;
+
 import org.junit.jupiter.api.Test;
 
 import java.util.ArrayList;
@@ -17,8 +19,8 @@ class WorkSimulationTest {
                     List<WorkInput> first = WorkAutoplay.perfect(definition);
                     List<WorkInput> second = WorkAutoplay.perfect(definition);
                     assertEquals(first, second, definition.toString());
-                    assertTrue(first.size() >= 1_000, definition + " was shorter than 20 seconds: " + first.size());
-                    assertTrue(first.size() <= 2_000, definition + " exceeded 40 seconds: " + first.size());
+                    assertTrue(first.size() >= 450, definition + " was shorter than 9 seconds: " + first.size());
+                    assertTrue(first.size() <= 1_600, definition + " exceeded 32 seconds: " + first.size());
                     WorkResult result = WorkAutoplay.drive(WorkSimulation.create(definition), first);
                     assertEquals(100.0, result.score(), 1e-9, definition.toString());
                     assertEquals(OutcomeBand.PERFECT, result.band());

@@ -3,9 +3,37 @@
 Notable changes to Immersive Apotheosis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - Unreleased
+
+Work directly on six tables in eleven hands-on workflows. The gear, ingredients and tools stay in view. Check the price and consequences in one panel, use the seal when ready and take your result from the tray.
+
+### At the workbench
+
+- **Simple Reforging** shows where the equipment, materials and sigil belong. Pick an offer, watch heat and force, then flatten the studs to finish the seal. Reforging spends the quoted XP in points, including exactly 208 XP for Rare II.
+- **Full Reforging** adds alignment feedback. See how heat, force and missed strikes affect the portion of the roll you keep. Abandoning a bound reforge returns the original item and spends the quoted cost.
+- **Salvaging** shows components separating as you work. Review the batch before sealing. Embedded gems are destroyed. For a short sever, hold on target and release on the cue.
+- **Gem Cutting** separates alignment, grinding, cooling and polishing. Check depth and heat independently as the facets change.
+- **Augmenting** keeps the chosen affix in view as you page. Follow the rising rune to upgrade for two Enhancement sigils or the forked rune to reroll for one. Collect the paid result even after an interruption.
+- **Smithing** lets you set a gem, add a socket, withdraw gems or remove an affix name. Each operation has its own contact marks and tools. The table rejects hidden gem data and additions that cannot grant a socket. Failed setting wear cannot break the item.
+
+### Controls and recovery
+
+- Stay in WORLD by default or opt into shoulder or cinematic framing. Remap the controls, position the cursor with the keyboard, toggle holds and use high contrast, reduced motion or narration. Contact cues follow the workpiece. Other players see the tools in use.
+- Escape and Exit (Backspace by default) cancel preparation for free. After binding, release and press again within 40 ticks to confirm abandonment. Receipts distinguish a paid outcome from a failed attempt. Retrieval guidance stays with the result.
+- Staged items and paid results survive ordinary interruptions. Ownership protects active work. Occupied blocks release their contents once when broken. Pick-block omits station contents.
+- Server owners can tune difficulty, reach, countdowns, ownership, automation and individual station access. Use `/immersiveapotheosis inspect <pos>` and `release <pos>` for recovery. Bound reforges spend the full cost even with an older failure-cost setting.
+
+### Compatibility and installation
+
+- Update client and server together to 1.2.0 on Forge 1.20.1 with Apotheosis 7.4.8, Placebo 8.6.2 or later and Apothic Attributes 1.3.5 or later. The station protocol is now 3.3.
+- Leave Hands-On Vanilla smithing enabled with 1.6.0 and Diegesis beta.31 or 1.6.2 and beta.34. Marked Apotheosis work takes priority. Ordinary smithing, trims, upgrades and other winning recipes keep their usual route.
+- Runic Skills titles move away from the central work area. Smithing uses the crafting player's context where supported. JEI adds station guides and Jade shares discovery prompts. A known upstream JEI socketing preview issue remains documented in [Compatibility](docs/COMPATIBILITY.md#jei-jade-and-patchouli).
+- Binding Leather salvage respects recipe priority and item data. Worn jewelry keeps unrelated modifiers, removes its own effects on unequip and checks capped rarity. Apotheosis Adventure can be disabled without disabling administrative reports.
+- Pack makers can supply station assistance through the public API. [Read the player guide](docs/WORKSTATIONS.md) for controls, costs and recovery.
+
 ## [1.1.1] - 2026-10-12
 
-First release since 1.0.0; 1.1.0 was never published, so its changes ship here.
+Supersedes 1.1.0 (2026-09-28) with the vanilla container workbench look and consolidates all changes since 1.0.0.
 
 ### Added
 - **Java API** (`com.otectus.immersiveapotheosis.api`). Other mods can widen or narrow a player's crafting assistance

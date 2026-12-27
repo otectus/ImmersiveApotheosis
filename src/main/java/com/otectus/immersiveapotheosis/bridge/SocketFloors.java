@@ -22,6 +22,7 @@ public final class SocketFloors {
 
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onGetSockets(GetItemSocketsEvent event) {
+        if (!ImmersiveApotheosis.adventureEnabled()) return;
         if (!ServerConfig.get(ServerConfig.SOCKET_FLOORS)) return;
         ItemStack stack = event.getStack();
         if (!stack.hasTag()) return; // every maker's grade lives in NBT

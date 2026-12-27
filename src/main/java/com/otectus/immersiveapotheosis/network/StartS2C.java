@@ -1,63 +1,93 @@
 package com.otectus.immersiveapotheosis.network;
 
-import com.otectus.immersiveapotheosis.minigame.Station;
 import com.otectus.immersiveapotheosis.minigame.WorkDefinition;
+import com.otectus.immersiveapotheosis.world.StationKind;
+import com.otectus.immersiveapotheosis.world.StationRecord;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkEvent;
 
-import java.util.ArrayList;
-import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** The server's seed and display snapshots. These previews are never used to grant items. */
-public record StartS2C(UUID session, int containerId, Station station, int tier, long seed,
-                       double windowMultiplier, Component title, List<ItemStack> previews) {
-    public static final int MAX_PREVIEWS = 12;
+/**
+ * ID 4 S->C: Authoritative work descriptor sent strictly AFTER binding (§2.5).
+ * Gesture seed is independent of Apotheosis loot seeds.
+ */
+public record StartS2C(
+        StationWire.Header header,
+        UUID txId,
+        StationKind kind,
+        StationRecord.Op op,
+        int tier,
+        long gestureSeed,
+        double assist,
+        long startTick,
+        int limit,
+        int stepMs,
+        int variant
+) {
+    public static final int VARIANT_FULL = 0;
+    public static final int VARIANT_SHORT_SEVER = 1;
 
     public StartS2C {
-        if (previews.size() > MAX_PREVIEWS) throw new IllegalArgumentException("Too many work previews");
-        previews = previews.stream().map(ItemStack::copy).toList();
-        new WorkDefinition(station, tier, seed, windowMultiplier);
+        if (tier < 0 || tier > 5) throw new IllegalArgumentException("tier must be 0..5");
+        if (!Double.isFinite(assist) || assist < 0.5 || assist > 2.0) {
+            throw new IllegalArgumentException("assist must be 0.5..2.0");
+        }
+        if (limit < 1 || limit > WorkDefinition.MAX_STEPS) throw new IllegalArgumentException("limit out of bounds");
+        if (stepMs != WorkDefinition.STEP_MS) throw new IllegalArgumentException("stepMs must be 20");
+        if (variant != VARIANT_FULL && variant != VARIANT_SHORT_SEVER) {
+            throw new IllegalArgumentException("unknown variant: " + variant);
+        }
     }
 
-    public WorkDefinition definition() { return new WorkDefinition(station, tier, seed, windowMultiplier); }
-
     public void encode(FriendlyByteBuf buf) {
-        buf.writeUUID(session);
-        buf.writeVarInt(containerId);
-        buf.writeVarInt(station.ordinal());
-        buf.writeVarInt(tier);
-        buf.writeLong(seed);
-        buf.writeDouble(windowMultiplier);
-        buf.writeComponent(title);
-        buf.writeVarInt(previews.size());
-        for (ItemStack stack : previews) buf.writeItem(stack);
+        StationWire.writeHeader(buf, header);
+        buf.writeUUID(txId);
+        buf.writeByte(kind.wireId);
+        buf.writeByte(op.wireId());
+        buf.writeByte(tier);
+        buf.writeLong(gestureSeed);
+        buf.writeDouble(assist);
+        StationWire.writeNonNegativeLong(buf, startTick);
+        StationWire.writeBoundedVarInt(buf, limit, WorkDefinition.MAX_STEPS);
+        buf.writeByte(stepMs);
+        buf.writeByte(variant);
     }
 
     public static StartS2C decode(FriendlyByteBuf buf) {
-        UUID session = buf.readUUID();
-        int container = buf.readVarInt();
-        int ordinal = buf.readVarInt();
-        if (ordinal < 0 || ordinal >= Station.values().length) throw new DecoderException("Invalid station");
-        int tier = buf.readVarInt();
+        StationWire.checkS2CSize(buf);
+        StationWire.Header h = StationWire.readHeader(buf);
+        UUID txId = buf.readUUID();
+        StationKind kind = StationKind.byWireId(buf.readUnsignedByte());
+        if (kind == null) throw new DecoderException("Unknown StationKind");
+        StationRecord.Op op = StationRecord.Op.byWireId(buf.readUnsignedByte());
+        if (op == null) throw new DecoderException("Unknown Op");
+        int tier = buf.readUnsignedByte();
+        if (tier > 5) throw new DecoderException("tier > 5: " + tier);
         long seed = buf.readLong();
-        double window = buf.readDouble();
-        Component title = buf.readComponent();
-        int count = buf.readVarInt();
-        if (count < 0 || count > MAX_PREVIEWS) throw new DecoderException("Invalid work preview count");
-        List<ItemStack> previews = new ArrayList<>(count);
-        for (int i = 0; i < count; i++) previews.add(buf.readItem());
-        return new StartS2C(session, container, Station.values()[ordinal], tier, seed, window, title, previews);
+        double assist = buf.readDouble();
+        if (!Double.isFinite(assist) || assist < 0.5 || assist > 2.0) {
+            throw new DecoderException("Invalid assist: " + assist);
+        }
+        long startTick = StationWire.readNonNegativeLong(buf);
+        int limit = StationWire.readBoundedVarInt(buf, WorkDefinition.MAX_STEPS);
+        if (limit < 1) throw new DecoderException("limit < 1");
+        int stepMs = buf.readUnsignedByte();
+        if (stepMs != WorkDefinition.STEP_MS) throw new DecoderException("Invalid stepMs: " + stepMs);
+        int variant = buf.readUnsignedByte();
+        if (variant != VARIANT_FULL && variant != VARIANT_SHORT_SEVER) {
+            throw new DecoderException("Invalid variant: " + variant);
+        }
+        StationWire.ensureFullyRead(buf);
+        return new StartS2C(h, txId, kind, op, tier, seed, assist, startTick, limit, stepMs, variant);
     }
 
     public void handle(Supplier<NetworkEvent.Context> ctx) {
-        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.ClientPerformance.start(this));
+        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> com.otectus.immersiveapotheosis.client.StationClient.onStart(this));
         ctx.get().setPacketHandled(true);
     }
 }

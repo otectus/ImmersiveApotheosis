@@ -14,6 +14,14 @@ public abstract class WorkSimulation {
         };
     }
 
+    /** Creates a socketing simulation with reversed puller prong geometry for Sigil of Withdrawal (§3.6). */
+    public static WorkSimulation createWithdrawal(WorkDefinition definition) {
+        if (definition.station() != Station.SOCKETING) {
+            throw new IllegalArgumentException("Withdrawal geometry applies only to SOCKETING");
+        }
+        return new SocketSimulation(definition, true);
+    }
+
     public abstract WorkDefinition definition();
     public abstract int elapsedSteps();
     public abstract boolean finished();

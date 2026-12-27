@@ -26,11 +26,17 @@ public final class CraftGrades {
 
     /** The best grade any enabled source gives the stack. */
     public static Grade of(ItemStack stack) {
+        if (stack == null || stack.isEmpty()) return Grade.NONE;
         Grade best = Grade.NONE;
         for (Source s : SOURCES) {
-            if (!ServerConfig.get(s.enabled())) continue;
-            Grade g = s.grade().apply(stack);
-            if (g.ordinal() > best.ordinal()) best = g;
+            if (!BridgeBootstrap.active(s.modId()) || !ServerConfig.get(s.enabled())) continue;
+            try {
+                Grade g = s.grade().apply(stack);
+                if (g != null && g.ordinal() > best.ordinal()) best = g;
+            } catch (RuntimeException | LinkageError e) {
+                com.otectus.immersiveapotheosis.ImmersiveApotheosis.LOGGER.error(
+                        "CraftGrade source '{}' failed; skipping", s.modId(), e);
+            }
         }
         return best;
     }
