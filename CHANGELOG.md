@@ -3,7 +3,7 @@
 Notable changes to Immersive Apotheosis. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and versions follow [Semantic Versioning](https://semver.org/).
 
-## [1.2.0] - Unreleased
+## [1.2.0] - December 27th, 2026
 
 Work directly on six tables in eleven hands-on workflows. The gear, ingredients and tools stay in view. Check the price and consequences in one panel, use the seal when ready and take your result from the tray.
 
